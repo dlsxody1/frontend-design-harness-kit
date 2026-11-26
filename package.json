@@ -8,7 +8,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test lint/test/ hooks/test/",
+    "test": "node --test lint/test/ hooks/test/ scripts/test/",
     "check": "node scripts/check-syntax.mjs",
     "shots": "node scripts/design-shots.mjs",
     "behavior": "node scripts/behavior-audit.mjs",

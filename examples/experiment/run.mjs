@@ -90,8 +90,8 @@ function generate(run) {
     '--output-format', 'json',
     '--no-session-persistence',
     '--permission-mode', 'acceptEdits',
-    '--allowedTools', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Agent', 'Skill', 'TodoWrite',
-    'Bash(npm *)', 'Bash(npx *)', 'Bash(node *)', 'Bash(git *)', 'Bash(ls *)', 'Bash(cat *)', 'Bash(rg *)',
+    // 명령 줄은 앞 붙이기(MSYS_NO_PATHCONV=1)와 파이프가 많아 낱말 단위 허용으로는 막힌다. 두 조건 모두 복사본 폴더 안에서 셸을 허용한다
+    '--allowedTools', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Agent', 'Skill', 'TodoWrite', 'Bash', 'PowerShell',
   ];
   const started = Date.now();
   return new Promise((done) => {

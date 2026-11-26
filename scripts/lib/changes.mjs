@@ -70,6 +70,9 @@ export function isCopyOnly(diffText) {
     else if (line.startsWith('+')) plus.push(line.slice(1));
   }
   if (minus.length === 0 || minus.length !== plus.length) return false;
+  // 클래스와 스타일 글은 따옴표 안이어도 모양이다
+  const styled = /className|class=|style=|(cn|clsx|cva|twMerge)[(]/;
+  if (minus.some((m, i) => m !== plus[i] && (styled.test(m) || styled.test(plus[i])))) return false;
   const norm = (s) =>
     s
       .replace(/'(?:[^'\\]|\\.)*'/g, "''")

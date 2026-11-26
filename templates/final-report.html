@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작업 확인</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<!--
+  마지막 확인 페이지 틀. scripts/final-report.mjs가 아래 report-data 칸에 JSON 하나를 넣는다.
+  데이터 꼴은 scripts/final-report.mjs 머리 주석에 있다. 손으로 쓸 때도 같은 꼴로 넣으면 그려진다.
+-->
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --line: #d8e0e8;
+  --ink: #1b2430;
+  --muted: #5b6878;
+  --accent: #175cd3;
+  --accent-soft: #e8f0fc;
+  --good: #1a7f4b;
+  --good-soft: #e6f4ec;
+  --warn: #a15c07;
+  --warn-soft: #fdf3e1;
+  --bad: #c4320a;
+  --bad-soft: #fdeee8;
+  --radius: 8px;
+  --gap: 16px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161d;
+    --surface: #1a212b;
+    --line: #2c3643;
+    --ink: #e6ebf1;
+    --muted: #9aa7b6;
+    --accent: #6ea2ff;
+    --accent-soft: #1d2b44;
+    --good: #5cc98f;
+    --good-soft: #17301f;
+    --warn: #e0a54a;
+    --warn-soft: #33270f;
+    --bad: #ff8a65;
+    --bad-soft: #3a1c14;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161d;
+  --surface: #1a212b;
+  --line: #2c3643;
+  --ink: #e6ebf1;
+  --muted: #9aa7b6;
+  --accent: #6ea2ff;
+  --accent-soft: #1d2b44;
+  --good: #5cc98f;
+  --good-soft: #17301f;
+  --warn: #e0a54a;
+  --warn-soft: #33270f;
+  --bad: #ff8a65;
+  --bad-soft: #3a1c14;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.6 'Noto Sans KR', system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.page { max-width: 1120px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 24px; line-height: 1.3; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 40px 0 12px; }
+h3 { font-size: 16px; margin: 0; }
+p { margin: 0 0 8px; }
+.meta { color: var(--muted); margin: 0 0 16px; }
+.summary { margin: 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 24px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+.stat b { display: block; font-size: 22px; line-height: 1.3; }
+.stat span { color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: var(--gap); }
+.card header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; margin-bottom: 8px; }
+.path { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+ul.plain { margin: 0; padding-left: 20px; }
+ul.plain li { margin: 2px 0; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-top: 12px; }
+figure { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
+figure img { display: block; width: 100%; height: auto; }
+figcaption { padding: 6px 10px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); background: var(--surface); }
+.empty { padding: 24px 10px; color: var(--muted); text-align: center; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.tag.good { background: var(--good-soft); color: var(--good); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.tag.info { background: var(--accent-soft); color: var(--accent); }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num { white-space: nowrap; }
+.list { display: grid; gap: 8px; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.item .why { color: var(--muted); }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--accent); }
+.files { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.theme { float: right; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--radius); padding: 4px 10px; font: inherit; cursor: pointer; }
+.theme:hover { border-color: var(--accent); }
+footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page" id="app">
+  <p class="empty">데이터를 넣지 않은 틀이다. scripts/final-report.mjs로 만든다.</p>
+</div>
+<script id="report-data" type="application/json">__REPORT_DATA__</script>
+<script>
+(function () {
+  var raw = document.getElementById('report-data').textContent;
+  if (raw.indexOf('__REPORT' + '_DATA__') !== -1) return;
+  var d;
+  try { d = JSON.parse(raw); } catch (e) { return; }
+  var app = document.getElementById('app');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var tag = function (text, tone) { return '<span class="tag ' + tone + '">' + esc(text) + '</span>'; };
+  var arr = function (x) { return Array.isArray(x) ? x : []; };
+  var h = [];
+
+  h.push('<button class="theme" type="button" id="theme">테마 바꾸기</button>');
+  h.push('<h1>' + esc(d.title || '작업 확인') + '</h1>');
+  h.push('<p class="meta">' + esc([d.repo, d.base ? '기준 ' + d.base : '', d.head ? '작업 ' + d.head : '', d.generatedAt].filter(Boolean).join('  |  ')) + '</p>');
+  if (d.summary) h.push('<p class="summary">' + esc(d.summary) + '</p>');
+
+  var screens = arr(d.screens);
+  var unverified = arr(d.unverified);
+  var decisions = arr(d.decisions);
+  var checks = d.checks || {};
+  var fails = (checks.behavior ? checks.behavior.fail : 0) + (checks.responsive ? checks.responsive.overflowIssues : 0);
+  h.push('<div class="stats">');
+  h.push('<div class="stat"><b>' + screens.length + '</b><span>바뀐 화면</span></div>');
+  h.push('<div class="stat"><b>' + arr(d.files).length + '</b><span>바뀐 파일</span></div>');
+  h.push('<div class="stat"><b>' + fails + '</b><span>기계 점검 실패</span></div>');
+  h.push('<div class="stat"><b>' + unverified.length + '</b><span>확인하지 못한 것</span></div>');
+  h.push('<div class="stat"><b>' + decisions.length + '</b><span>남은 판단</span></div>');
+  h.push('</div>');
+
+  h.push('<h2>무엇이 바뀌었나</h2>');
+  if (!screens.length) h.push('<p class="meta">화면 변경이 없다.</p>');
+  screens.forEach(function (s) {
+    h.push('<section class="card"><header><h3>' + esc(s.name || s.route || '화면') + '</h3>' + (s.route ? '<span class="path">' + esc(s.route) + '</span>' : '') + '</header>');
+    if (arr(s.changes).length) h.push('<ul class="plain">' + arr(s.changes).map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>');
+    if (arr(s.files).length) h.push('<details><summary>파일 ' + arr(s.files).length + '개</summary><ul class="plain files">' + arr(s.files).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></details>');
+    arr(s.shots).forEach(function (pair) {
+      h.push('<div class="pair">');
+      [['before', '전'], ['after', '후']].forEach(function (k) {
+        var shot = pair[k[0]];
+        h.push('<figure>' + (shot && shot.src ? '<img loading="lazy" alt="' + esc((s.name || s.route) + ' ' + k[1] + ' ' + (pair.width || '')) + '" src="' + esc(shot.src) + '">' : '<div class="empty">' + (k[0] === 'before' ? '전 캡처 없음(새 화면이거나 찍지 않음)' : '후 캡처 없음') + '</div>') + '<figcaption>' + k[1] + '  ' + esc(pair.width || '') + (shot && shot.note ? '  ' + esc(shot.note) : '') + '</figcaption></figure>');
+      });
+      h.push('</div>');
+    });
+    h.push('</section>');
+  });
+
+  var scores = arr(d.scores);
+  h.push('<h2>점수와 판정</h2>');
+  if (!scores.length) h.push('<p class="meta">평가 점수가 없다. 확인하지 못한 것에 이유가 있다.</p>');
+  else {
+    h.push('<div class="scroll"><table><thead><tr><th>대상</th><th>항목</th><th>점수 또는 결과</th><th>평가한 쪽</th></tr></thead><tbody>');
+    scores.forEach(function (r) { h.push('<tr><td>' + esc(r.target) + '</td><td>' + esc(r.item) + '</td><td class="num">' + esc(r.value) + '</td><td>' + esc(r.by) + '</td></tr>'); });
+    h.push('</tbody></table></div>');
+  }
+
+  h.push('<h2>기계 점검</h2><div class="scroll"><table><thead><tr><th>점검</th><th>결과</th><th>내용</th></tr></thead><tbody>');
+  if (checks.behavior) {
+    var b = checks.behavior;
+    h.push('<tr><td>동작 점검</td><td class="num">' + (b.fail ? tag('실패 ' + b.fail, 'bad') : tag('실패 0', 'good')) + '</td><td>통과 ' + b.pass + ', 못 잼 ' + b.unmeasured + (b.failures && b.failures.length ? '<br>' + b.failures.slice(0, 8).map(esc).join('<br>') : '') + '</td></tr>');
+  } else h.push('<tr><td>동작 점검</td><td>' + tag('돌리지 않음', 'warn') + '</td><td></td></tr>');
+  if (checks.responsive) {
+    var r = checks.responsive;
+    h.push('<tr><td>반응형 점검</td><td class="num">' + (r.overflowIssues ? tag('문제 ' + r.overflowIssues, 'bad') : tag('문제 0', 'good')) + '</td><td>잰 폭 ' + r.widths + ', 작은 누를 자리 ' + r.smallTargets + (r.errors ? ', 오류 ' + r.errors : '') + '</td></tr>');
+  } else h.push('<tr><td>반응형 점검</td><td>' + tag('돌리지 않음', 'warn') + '</td><td></td></tr>');
+  arr(checks.commands).forEach(function (c) { h.push('<tr><td>' + esc(c.name) + '</td><td class="num">' + tag(c.result, c.result === '통과' ? 'good' : c.result === '실패' ? 'bad' : 'warn') + '</td><td>' + esc(c.detail || '') + '</td></tr>'); });
+  h.push('</tbody></table></div>');
+
+  h.push('<h2>확인하지 못한 것</h2>');
+  if (!unverified.length) h.push('<p class="meta">적힌 것이 없다.</p>');
+  else h.push('<div class="list">' + unverified.map(function (u) { u = typeof u === 'string' ? { what: u } : u; return '<div class="item">' + esc(u.what) + (u.why ? '<div class="why">' + esc(u.why) + '</div>' : '') + '</div>'; }).join('') + '</div>');
+
+  h.push('<h2>남은 판단</h2>');
+  if (!decisions.length) h.push('<p class="meta">사람이 정할 것이 적혀 있지 않다.</p>');
+  else h.push('<div class="list">' + decisions.map(function (x) { x = typeof x === 'string' ? { question: x } : x; return '<div class="item">' + esc(x.question) + (x.default ? '<div class="why">기본값: ' + esc(x.default) + (x.owner ? '  |  정할 사람: ' + esc(x.owner) : '') + '</div>' : '') + '</div>'; }).join('') + '</div>');
+
+  var requests = arr(d.requests);
+  if (requests.length) {
+    h.push('<h2>요청 대조</h2><div class="scroll"><table><thead><tr><th>요청</th><th>반영</th><th>확인 방법</th></tr></thead><tbody>');
+    requests.forEach(function (q) { h.push('<tr><td>' + esc(q.text) + '</td><td class="num">' + tag(q.status || '모름', q.status === '반영' ? 'good' : q.status === '안 함' ? 'bad' : 'warn') + '</td><td>' + esc(q.evidence || '') + '</td></tr>'); });
+    h.push('</tbody></table></div>');
+  }
+  var agents = arr(d.agents);
+  if (agents.length) {
+    h.push('<h2>누가 무엇을 했나</h2><div class="scroll"><table><thead><tr><th>작업자</th><th>모델</th><th>한 일</th></tr></thead><tbody>');
+    agents.forEach(function (a) { h.push('<tr><td>' + esc(a.name) + '</td><td class="num">' + esc(a.model || '') + '</td><td>' + esc(a.did || '') + '</td></tr>'); });
+    h.push('</tbody></table></div>');
+  }
+  if (arr(d.files).length) {
+    h.push('<details><summary>바뀐 파일 전체 ' + arr(d.files).length + '개</summary><ul class="plain files">' + arr(d.files).map(function (f) { return '<li>' + esc(f.status + ' ' + f.path + (f.kind ? ' (' + f.kind + ')' : '')) + '</li>'; }).join('') + '</ul></details>');
+  }
+  h.push('<footer>' + esc(d.footer || '점수와 점검 결과는 평가자와 스크립트의 출력에서 옮겼다. 비어 있는 칸은 확인하지 못한 것에 이유가 있다.') + '</footer>');
+  app.innerHTML = h.join('');
+
+  var root = document.documentElement;
+  document.getElementById('theme').addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') ? root.getAttribute('data-theme') === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+  });
+})();
+</script>
+</body>
+</html>
