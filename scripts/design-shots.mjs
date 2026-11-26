@@ -1,0 +1,101 @@
+// 디자인 평가용 화면 찍기. 화면(목 모드 개발 서버)과 story를 정해진 폭으로 찍고, 기계로 잴 수 있는 것(axe 접근성 위반, 잘림과 넘침)을
+// 함께 뽑아 <outDir>/<이름>/에 둔다. 점수는 매기지 않는다. 결과 폴더를 디자인 평가자(agents/design-reviewer.md)가 읽는다. 로컬 전용이다.
+//
+//   node design-harness/scripts/design-shots.mjs --route /admin/users --route /admin/orders
+//   node design-harness/scripts/design-shots.mjs --story button--primary --width wide --name button
+//
+// 인자
+//   --route <경로>   찍을 화면 경로(여러 번). devServer.baseUrl에서 연다
+//   --story <id>     찍을 story id(여러 번). storybook.baseUrl의 iframe으로 연다
+//   --width <이름>   설정 widths의 이름(여러 번). 기본은 설정 shotWidths
+//   --role <역할>    목 계정 역할. 기본은 persona.roles의 첫 역할
+//   --name <이름>    결과 폴더 이름. 기본은 시각
+//   --config <파일>  설정 파일. 기본 harness.config.json
+// 서버가 떠 있지 않으면 띄우고 끝나면 내린다. 이미 떠 있으면 그대로 쓰고 내리지 않는다.
+// Git Bash는 /로 시작하는 인자를 Windows 경로로 바꾼다. MSYS_NO_PATHCONV=1을 붙여 실행한다.
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import AxeBuilder from '@axe-core/playwright';
+import { chromium } from '@playwright/test';
+import { applyPersona, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, stopServers, urlFor, widthsFrom } from './lib/harness.mjs';
+
+const { values } = parseArgs({
+  options: {
+    route: { type: 'string', multiple: true, default: [] },
+    story: { type: 'string', multiple: true, default: [] },
+    width: { type: 'string', multiple: true },
+    role: { type: 'string' },
+    name: { type: 'string' },
+    config: { type: 'string' },
+  },
+});
+const config = loadConfig(values.config);
+const widths = widthsFrom(config, values.width ?? config.shotWidths);
+for (const r of values.route) if (!r.startsWith('/')) fail(`화면 경로는 /로 시작해야 합니다: ${r}\nGit Bash에서는 MSYS_NO_PATHCONV=1을 앞에 붙여 실행하세요.`);
+if (values.route.length === 0 && values.story.length === 0) fail('찍을 것이 없습니다. --route나 --story를 주세요.');
+if (values.story.length && !existsSync(resolve('.storybook'))) fail('Storybook 설정(.storybook/)이 없습니다. story는 Storybook을 들인 뒤에 찍을 수 있습니다.');
+
+const role = values.role ?? config.persona?.roles?.[0] ?? null;
+const sel = config.selectors ?? {};
+const name = values.name ?? stamp();
+const outDir = resolve(config.project?.outDir ?? '.design-review', name);
+await mkdir(outDir, { recursive: true });
+
+if (values.route.length) await ensureServer(config.devServer, '개발 서버');
+if (values.story.length) await ensureServer({ ...config.storybook, readyPath: '/iframe.html' }, 'Storybook');
+
+const targets = [
+  ...values.route.map((route) => ({ kind: 'route', id: route, url: urlFor(config, route, role) })),
+  ...values.story.map((id) => ({ kind: 'story', id, url: `${config.storybook.baseUrl}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story` })),
+];
+
+// 목 모드의 개발 도구는 제품 화면이 아니다. 그림과 접근성 검사에서 뺀다
+const DEV_TOOL_HIDDEN = sel.devTool ? `${sel.devTool} { visibility: hidden !important; }` : '';
+const manifest = { name, createdAt: new Date().toISOString(), role, shots: [] };
+let browser;
+try {
+  browser = await chromium.launch();
+  for (const target of targets) {
+    for (const w of widths) {
+      const context = await browser.newContext({ viewport: { width: w.width, height: w.height }, locale: config.project?.language === 'ko' ? 'ko-KR' : undefined });
+      await applyPersona(config, context, role);
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(target.url, { waitUntil: 'networkidle' });
+      const panel = target.kind === 'route' ? await setSidePanel(config, page, w.sidePanel) : 'n/a';
+      await page.waitForLoadState('networkidle');
+      // 웹 글꼴이 들어온 뒤에 잰다(글꼴이 바뀌면 글 폭이 바뀐다)
+      await page.evaluate(() => document.fonts?.ready);
+      const file = `${target.kind}-${fileSafe(target.id)}-${w.name}`;
+      const root = target.kind === 'story' ? page.locator('#storybook-root') : null;
+      if (root && (await root.count()) > 0) await root.screenshot({ path: join(outDir, `${file}.png`), style: DEV_TOOL_HIDDEN });
+      else await page.screenshot({ path: join(outDir, `${file}.png`), fullPage: true, style: DEV_TOOL_HIDDEN });
+      // story는 부품 하나만 그리므로 페이지 단위 규칙(main 랜드마크, h1, 랜드마크 밖 내용)은 늘 걸린다. 부품 평가에서는 뺀다
+      const builder = new AxeBuilder({ page });
+      if (sel.devTool) builder.exclude(sel.devTool);
+      if (target.kind === 'story') builder.include('#storybook-root').disableRules(['landmark-one-main', 'page-has-heading-one', 'region']);
+      const axe = await builder.analyze();
+      const overflow = await page.evaluate(measureOverflow, { shortValue: sel.shortValue, shortValuePattern: config.dateFormat?.shortValuePattern });
+      await writeFile(join(outDir, `${file}.axe.json`), JSON.stringify(axe.violations, null, 2));
+      await writeFile(join(outDir, `${file}.overflow.json`), JSON.stringify(overflow, null, 2));
+      const count = (impact) => axe.violations.filter((v) => v.impact === impact).length;
+      const shot = {
+        file: `${file}.png`, kind: target.kind, id: target.id, url: target.url, width: w, sidePanel: panel,
+        axe: { critical: count('critical'), serious: count('serious'), moderate: count('moderate'), minor: count('minor') },
+        overflow: { page: overflow.page.overflows, clipped: overflow.clipped.length, ellipsisInScroll: overflow.ellipsisInScroll.length, wrappedShort: overflow.wrappedShort.length },
+        pageErrors: errors,
+      };
+      manifest.shots.push(shot);
+      console.log(`${shot.file}  axe c${shot.axe.critical}/s${shot.axe.serious}  넘침 page=${shot.overflow.page} clipped=${shot.overflow.clipped} ellipsisInScroll=${shot.overflow.ellipsisInScroll} wrappedShort=${shot.overflow.wrappedShort}${errors.length ? `  페이지 오류 ${errors.length}` : ''}`);
+      await context.close();
+    }
+  }
+} finally {
+  await browser?.close();
+  stopServers();
+}
+await writeFile(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+console.log(`결과: ${outDir}`);

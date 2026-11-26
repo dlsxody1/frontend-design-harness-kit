@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/design-harness/hooks/post-edit-screen.mjs\"" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/design-harness/hooks/stop-language.mjs\"" },
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/design-harness/hooks/stop-claims.mjs\"" },
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/design-harness/hooks/stop-checklist.mjs\"" }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/design-harness/hooks/stop-language.mjs\"" },
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/design-harness/hooks/stop-claims.mjs\"" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "frontend-design-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "업무 웹앱 화면을 AI 코딩 에이전트와 만들 때 되풀이되는 실수를 막는 규칙, 린트, 점검 스크립트 묶음",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test lint/test/ hooks/test/",
+    "check": "node scripts/check-syntax.mjs",
+    "shots": "node scripts/design-shots.mjs",
+    "behavior": "node scripts/behavior-audit.mjs",
+    "responsive": "node scripts/responsive-audit.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.64.1",
+    "oxlint": "1.89.0"
+  }
+}

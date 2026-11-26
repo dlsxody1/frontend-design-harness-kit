@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "jsPlugins": ["./design-harness/lint/design-harness-plugin.js"],
+  "settings": {
+    "harness": { "config": "harness.config.json" }
+  },
+  "rules": {
+    "design/no-fixed-content-width": "error",
+    "design/no-dashed-border": "error",
+    "design/no-heavy-focus-style": "error",
+    "design/no-dot-before-badge": "error",
+    "design/no-direct-document-listener": "error",
+    "design/no-raw-aria-modal": "error",
+    "design/no-relative-date": "error",
+    "design/no-hardcoded-style": "error",
+    "design/no-bulk-label": "warn",
+    "design/no-class-combination": "error",
+    "design/no-date-field-in-popover": "warn"
+  }
+}

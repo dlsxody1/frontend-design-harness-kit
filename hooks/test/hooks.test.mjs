@@ -1,0 +1,78 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// 훅을 가짜 대화 기록으로 돌려 막을 때 막고, 막지 않을 때 지나가는지 본다.
+const hooksDir = fileURLToPath(new URL('..', import.meta.url));
+let dir;
+let n = 0;
+
+before(() => {
+  dir = mkdtempSync(join(tmpdir(), 'design-hooks-'));
+  mkdirSync(join(dir, 'src/pages'), { recursive: true });
+  writeFileSync(join(dir, 'harness.config.json'), JSON.stringify({ project: { screenGlobs: ['src/pages/**/*.tsx'] }, hooks: { skills: ['visual-critique:critique-screen'] } }));
+});
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+const user = (text) => ({ type: 'user', message: { role: 'user', content: text } });
+const said = (text) => ({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] } });
+const used = (name, input = {}) => ({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: `t${n}`, name, input }] } });
+const result = () => ({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: `t${n}`, content: 'ok' }] } });
+
+function run(script, entries, extra = {}) {
+  const transcript = join(dir, `t${++n}.jsonl`);
+  writeFileSync(transcript, entries.map((e) => JSON.stringify(e)).join('\n'));
+  const r = spawnSync(process.execPath, [join(hooksDir, script)], { input: JSON.stringify({ session_id: `s${n}`, transcript_path: transcript, cwd: dir, ...extra }), encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout ? JSON.parse(r.stdout) : null;
+}
+
+test('언어: 이번 턴의 영어 중간 답을 막고, 한국어 답과 코드는 지나간다', () => {
+  const english = 'I checked the overflow on the employee list and everything looks fine now, moving on to the next screen.';
+  assert.equal(run('stop-language.mjs', [user('고쳐 줘'), said(english), said('다 고쳤다.')])?.decision, 'block');
+  assert.equal(run('stop-language.mjs', [user('고쳐 줘'), said('넘침을 고쳤다. 아래 명령으로 확인했다.\n```\nnpm run build && npm run lint -- --format json src/pages/List.tsx\n```')]), null);
+  // 앞 턴의 영어는 보지 않는다
+  assert.equal(run('stop-language.mjs', [user('a'), said(english), user('다음'), said('한국어로 답한다. 넘침은 없다고 결과 파일에 적혀 있다.')]), null);
+  // 다시 막지 않는다
+  assert.equal(run('stop-language.mjs', [user('고쳐 줘'), said(english)], { stop_hook_active: true }), null);
+});
+
+test('주장: 부르지 않은 스킬로 확인했다는 줄을 막는다', () => {
+  assert.equal(run('stop-claims.mjs', [user('평가해 줘'), used('Bash'), result(), said('critique-screen으로 점검했다. 위계 4점.')])?.decision, 'block');
+  assert.equal(run('stop-claims.mjs', [user('평가해 줘'), used('Skill', { skill: 'visual-critique:critique-screen' }), result(), used('Bash'), result(), said('critique-screen으로 점검했다. 위계 4점.')]), null);
+});
+
+test('주장: 확인 도구를 하나도 쓰지 않은 턴의 확인 주장을 막는다', () => {
+  assert.equal(run('stop-claims.mjs', [user('됐어?'), said('화면에서 확인함. 모두 통과.')])?.decision, 'block');
+  assert.equal(run('stop-claims.mjs', [user('됐어?'), used('Bash'), result(), said('빌드와 시험을 돌렸고 모두 통과.')]), null);
+  assert.equal(run('stop-claims.mjs', [user('뭐 했어?'), said('목록 화면의 열 폭을 바꿨다. 아직 띄워 보지 못했다.')]), null);
+});
+
+test('점검표: 화면 파일을 고친 세션은 점검표 줄 없이 끝나지 못한다', () => {
+  const session = `screen-1-${process.pid}`;
+  const edit = run('post-edit-screen.mjs', [], { session_id: session, tool_name: 'Edit', tool_input: { file_path: join(dir, 'src/pages/List.tsx') } });
+  assert.match(edit.hookSpecificOutput.additionalContext, /점검표:/);
+  const stop = (text) => run('stop-checklist.mjs', [user('고쳐 줘'), said(text)], { session_id: session });
+  assert.equal(stop('열 폭을 고쳤다.')?.decision, 'block');
+  assert.equal(stop('열 폭을 고쳤다.\n점검표: L1 통과(넘침 json 비어 있음) / M5 못 봄(목 서버 없음)'), null);
+  // 점검표 줄을 적은 뒤에는 목록이 비워져 다시 막지 않는다
+  assert.equal(stop('다른 이야기.'), null);
+});
+
+test('점검표: 화면 밖 파일과 시험 파일은 적지 않는다', () => {
+  const session = `screen-2-${process.pid}`;
+  assert.equal(run('post-edit-screen.mjs', [], { session_id: session, tool_input: { file_path: join(dir, 'README.md') } }), null);
+  assert.equal(run('post-edit-screen.mjs', [], { session_id: session, tool_input: { file_path: join(dir, 'src/pages/List.test.tsx') } }), null);
+  assert.equal(run('stop-checklist.mjs', [user('a'), said('끝.')], { session_id: session }), null);
+});
+
+test('점검표: 깊은 폴더의 화면 파일도 적는다', () => {
+  const session = `screen-3-${process.pid}`;
+  const edit = run('post-edit-screen.mjs', [], { session_id: session, tool_input: { file_path: join(dir, 'src/pages/a/b/Deep.tsx') } });
+  assert.match(edit.hookSpecificOutput.additionalContext, /src\/pages\/a\/b\/Deep\.tsx/);
+  assert.equal(run('stop-checklist.mjs', [user('a'), said('점검표: L1 통과(측정 json)')], { session_id: session }), null);
+});

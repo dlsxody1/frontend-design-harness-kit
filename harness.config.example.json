@@ -1,0 +1,301 @@
+{
+  "$comment": "고객사마다 다른 값은 이 파일 하나에 모은다. 프로젝트 루트에 harness.config.json으로 복사해 고친다. 키 설명은 README 5절.",
+  "project": {
+    "language": "ko",
+    "srcDir": "src",
+    "screenGlobs": [
+      "src/pages/**/*.tsx",
+      "src/features/**/*.tsx"
+    ],
+    "sharedComponentGlobs": [
+      "src/components/**/*.tsx"
+    ],
+    "checklist": "design-harness/checklist/ui-checklist.md",
+    "outDir": ".design-review"
+  },
+  "devServer": {
+    "baseUrl": "http://localhost:5173",
+    "startCommand": "npm run dev -- --mode mock --port 5173 --strictPort",
+    "readyPath": "/",
+    "startTimeoutSec": 120
+  },
+  "storybook": {
+    "baseUrl": "http://localhost:6006",
+    "startCommand": "npx storybook dev --ci --no-open -p 6006"
+  },
+  "persona": {
+    "$comment": "목 계정 전환 방법. method: localStorage | query | cookie | none",
+    "method": "localStorage",
+    "key": "app:mock-persona",
+    "roles": [
+      "admin",
+      "manager",
+      "member"
+    ]
+  },
+  "routes": {
+    "$comment": "list에 직접 적거나 fromFile로 라우트 파일에서 뽑는다. :param 경로는 params에 예시 값을 주면 연다.",
+    "list": [
+      {
+        "path": "/",
+        "roles": [
+          "admin",
+          "manager",
+          "member"
+        ]
+      },
+      {
+        "path": "/admin/users",
+        "roles": [
+          "admin"
+        ]
+      }
+    ],
+    "fromFile": {
+      "path": "",
+      "pattern": "path:\\s*['\"]([^'\"]+)['\"]"
+    },
+    "exclude": [
+      "^/preview",
+      "\\*"
+    ],
+    "params": {
+      ":id": "1"
+    }
+  },
+  "selectors": {
+    "main": "main",
+    "floating": "[data-overlay][data-open],[role=menu],[role=listbox],[role=dialog]:not([aria-modal=true])",
+    "floatingTrigger": "[aria-haspopup]:not([aria-haspopup=false])",
+    "dialog": "[role=dialog][aria-modal=true]",
+    "backdrop": "",
+    "searchField": "input[type=search]",
+    "chip": "[data-chip]",
+    "card": "[data-card]",
+    "shortValue": "time,[data-short-value]",
+    "rangeCalendarTrigger": "[data-range-trigger]",
+    "devTool": "[data-dev-tool]",
+    "resetButtonName": "^초기화$"
+  },
+  "sidePanel": {
+    "$comment": "도우미 대화 칸 같은 보조 패널. 연 폭에서 따로 잰다. 버튼 이름으로 열고 닫는다. 없으면 비운다.",
+    "openButtonName": "",
+    "closeButtonName": ""
+  },
+  "components": {
+    "$comment": "공용 부품 이름과 파일. 린트 allow와 문서에서 쓴다.",
+    "floatingPrimitive": {
+      "name": "Overlay",
+      "file": "src/components/common/Overlay.tsx"
+    },
+    "dialogDismissHook": {
+      "name": "useDialogDismiss",
+      "file": "src/components/common/useDialogDismiss.ts"
+    },
+    "dialogs": [
+      "Modal",
+      "Drawer"
+    ],
+    "chip": "FilterChip",
+    "grid": "DataGrid",
+    "table": "DataTable",
+    "datePicker": "DatePicker"
+  },
+  "tokens": {
+    "file": "src/styles/tokens.css",
+    "inputBorderColor": "rgb(216, 224, 232)",
+    "focusBorderColor": "rgb(23, 92, 211)"
+  },
+  "widths": [
+    {
+      "name": "full",
+      "width": 1920,
+      "height": 1080,
+      "sidePanel": false
+    },
+    {
+      "name": "wide",
+      "width": 1440,
+      "height": 900,
+      "sidePanel": false
+    },
+    {
+      "name": "panel",
+      "width": 1560,
+      "height": 900,
+      "sidePanel": true
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "height": 800,
+      "sidePanel": false
+    },
+    {
+      "name": "narrow",
+      "width": 768,
+      "height": 1024,
+      "sidePanel": false
+    }
+  ],
+  "shotWidths": [
+    "wide",
+    "panel"
+  ],
+  "minTouchTarget": 44,
+  "dateFormat": {
+    "display": "YYYY-MM-DD (ddd)",
+    "displayWithTime": "YYYY-MM-DD (ddd) HH:mm",
+    "api": "YYYY-MM-DD",
+    "shortValuePattern": "^\\d{4}-\\d{2}-\\d{2}"
+  },
+  "safety": {
+    "$comment": "점검 스크립트가 누르지 않을 단추 이름(정규식). 저장, 승인처럼 데이터를 바꾸는 동작은 모두 넣는다.",
+    "neverClick": "저장|승인|반려|삭제|확정|취소|보내|제출|해제|적용|발급|등록|생성|재계산|집계|마감|로그아웃|결제|이체|Save|Submit|Delete|Approve|Reject|Confirm|Send|Remove",
+    "dialogOpeners": "상세|보기|신청|추가|변경|수정|미리보기|인쇄|선택|찾기|Details|View|Edit|Add|Open",
+    "skipDownloads": "다운로드|내려받기|엑셀|Download|Export"
+  },
+  "strictModeProbe": {
+    "$comment": "선택. Vite와 React 개발 모드 예. 브라우저가 받은 진입 모듈(개발자 도구의 네트워크 탭)을 열어 StrictMode를 부르는 글과, 그 모듈 안에서 Fragment를 가리키는 이름을 찾아 맞춘다.",
+    "urlPattern": "/src/main[.]tsx",
+    "find": "_jsxDEV(StrictMode,",
+    "replace": "_jsxDEV(__vite__cjsImport0_react.Fragment,"
+  },
+  "lint": {
+    "no-fixed-content-width": {
+      "files": [
+        "src/pages/**/*.tsx",
+        "src/features/**/*.tsx"
+      ]
+    },
+    "no-direct-document-listener": {
+      "allow": [
+        "src/components/common/Overlay.tsx",
+        "src/components/common/useDialogDismiss.ts"
+      ],
+      "hint": "Overlay의 onDismiss나 useDialogDismiss"
+    },
+    "no-raw-aria-modal": {
+      "allow": [
+        "src/components/common/Modal.tsx",
+        "src/components/common/Drawer.tsx"
+      ],
+      "hint": "Modal이나 Drawer"
+    },
+    "no-relative-date": {
+      "relativeWords": [
+        "오늘",
+        "어제"
+      ],
+      "hint": "src/lib/date.ts의 formatDate"
+    },
+    "no-hardcoded-style": {
+      "allowTokens": [],
+      "hint": "src/styles/tokens.css의 CSS 변수"
+    },
+    "no-heavy-focus-style": {
+      "allowBackground": [
+        "^bg-white$",
+        "^bg-transparent$"
+      ]
+    },
+    "no-bulk-label": {
+      "words": [
+        "일괄"
+      ]
+    },
+    "no-class-combination": {
+      "combos": [
+        {
+          "name": "글자 단추의 회색 hover 면",
+          "all": [
+            "^text-\\[var\\(--link-fg\\)\\]$",
+            "^hover:bg-\\[var\\(--fill-neutral\\)\\]$"
+          ],
+          "message": "글자 단추의 hover와 누름은 회색 반투명 면이 아니라 브랜드 색 면을 쓴다(rules/appearance.md S7)."
+        }
+      ]
+    },
+    "no-date-field-in-popover": {
+      "floating": [
+        "Popover",
+        "Overlay"
+      ],
+      "dateFields": [
+        "DatePicker"
+      ]
+    }
+  },
+  "hooks": {
+    "language": "ko",
+    "minLanguageRatio": 0.5,
+    "claimWords": [
+      "확인함",
+      "확인했다",
+      "통과",
+      "점검했다",
+      "검증했다"
+    ],
+    "evidenceTools": [
+      "Bash",
+      "PowerShell",
+      "mcp__"
+    ],
+    "checklistMarker": "점검표:",
+    "skills": [
+      "design-systems:tokenize",
+      "design-systems:design-token",
+      "design-systems:theming-system",
+      "design-systems:icon-system",
+      "design-systems:motion-system",
+      "design-systems:component-spec",
+      "design-systems:create-component",
+      "design-systems:pattern-library",
+      "design-systems:audit-system",
+      "design-systems:accessibility-audit",
+      "design-systems:naming-convention",
+      "design-systems:documentation-template",
+      "design-systems:design-system-governance",
+      "design-systems:localization-design",
+      "ui-design:color-palette",
+      "ui-design:color-system",
+      "ui-design:dark-mode-design",
+      "ui-design:type-system",
+      "ui-design:typography-scale",
+      "ui-design:spacing-system",
+      "ui-design:layout-grid",
+      "ui-design:responsive-design",
+      "ui-design:responsive-audit",
+      "ui-design:visual-hierarchy",
+      "ui-design:platform-conventions",
+      "ui-design:readable-measure",
+      "ui-design:data-visualization",
+      "interaction-design:design-interaction",
+      "interaction-design:map-states",
+      "interaction-design:state-machine",
+      "interaction-design:micro-interaction-spec",
+      "interaction-design:feedback-patterns",
+      "interaction-design:loading-states",
+      "interaction-design:error-handling-ux",
+      "interaction-design:error-flow",
+      "interaction-design:form-design",
+      "interaction-design:design-form",
+      "interaction-design:navigation-patterns",
+      "interaction-design:search-ux",
+      "visual-critique:critique-screen",
+      "visual-critique:critique-ux",
+      "visual-critique:critique-affordance",
+      "visual-critique:critique-color",
+      "visual-critique:critique-composition",
+      "visual-critique:critique-information-density",
+      "visual-critique:critique-typography",
+      "visual-critique:critique-visual-hierarchy",
+      "visual-critique:critique-brand-consistency",
+      "prototyping-testing:heuristic-evaluation",
+      "prototyping-testing:evaluate",
+      "prototyping-testing:accessibility-test-plan",
+      "prototyping-testing:test-plan",
+      "impeccable:impeccable"
+    ]
+  }
+}
