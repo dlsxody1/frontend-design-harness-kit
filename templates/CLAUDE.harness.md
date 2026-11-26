@@ -1,0 +1,14 @@
+<!-- 프로젝트 CLAUDE.md(또는 AGENTS.md)에 붙이는 조각. 하네스를 design-harness/에 깔았다고 본다. 다른 자리면 경로를 함께 바꾼다. -->
+
+## 화면 작업 하네스
+
+화면, 공용 부품, 디자인 토큰을 만들거나 고칠 때 아래 순서를 따른다. 규칙의 정본은 `design-harness/rules/`이고, 이 조각은 순서만 적는다.
+
+1. **점검 계획.** `node design-harness/scripts/plan-checks.mjs`로 바뀐 범위에 맞는 점검 목록을 받는다. 작업 전에는 `--files <고칠 파일>`로 미리 본다. 목록에 없는 점검은 돌리지 않는다(docs/token-budget.md).
+2. **읽기.** `design-harness/checklist/ui-checklist.md`와, 점검 계획이 가리킨 `rules/` 번호의 본문을 읽는다. 공용 부품(`harness.config.json`의 `components`)을 먼저 찾아 쓰고, 같은 일을 화면에서 다시 짜지 않는다.
+3. **만들기.** `design-harness/skills-map.md` 4절의 구현 스킬을 짚으며 만든다. 같은 종류 화면이 있으면 그 화면과 같은 구성(조회 줄, 표, 서랍이나 창)으로 만든다.
+4. **기계 검사.** 린트(`npx oxlint`), 타입 검사와 빌드, 점검 계획의 스크립트(`design-shots`, `behavior-audit`, `responsive-audit`)를 실제로 돌린다.
+5. **평가.** 화면을 바꿨으면 `design-reviewer` 에이전트를 따로 띄워 캡처와 측정 결과를 평가받고, 꼭 고칠 것을 고친다. 자기 결과를 스스로 채점하지 않는다.
+6. **보고.** 끝에 `점검표:` 한 줄과 확인하지 못한 것을 적는다. 여러 작업자가 나눠 했으면 조정자가 `scripts/final-report.mjs`로 마지막 확인 페이지를 만든다(agents/coordinator.md).
+
+여러 조각으로 나눌 때는 `agents/coordinator.md`와 `docs/model-routing.md`를 따른다.

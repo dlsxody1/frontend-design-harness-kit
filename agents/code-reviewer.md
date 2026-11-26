@@ -1,7 +1,7 @@
 ---
 name: code-reviewer
 description: PR diff와 요청 목록만 받아 독립 리뷰한다. 구현자의 결론은 받지 않는다. 요청한 동작에 더해 요청 밖 변경과 같은 종류 전수 목록을 대조한다. 파일을 고치지 않는다.
-model: sonnet
+model: opus
 tools: Read, Grep, Glob, Bash
 ---
 

@@ -7,7 +7,8 @@
 - 규칙: 최종 답만이 아니라 중간 답, 요약, 다음 단계 상자와 버튼, 다른 세션에 보내는 메시지, 하위 작업자 보고를 옮긴 글까지 사용자의 언어다. 도구 결과가 영어여도 설명은 사용자의 언어다.
 - 왜: 영어 시스템 알림과 다른 세션 알림이 이어지는 긴 턴에서 언어가 흘렀다. 끝낼 때만 보는 검사는 중간 답을 막지 못했다.
 - 확인 방법: 답을 내기 전에 본문과 요약 칸에 다른 언어 문장이 섞였는지 본다.
-- 기계로 막는 법: 훅 `hooks/stop-language.mjs`(이번 턴의 모든 글 조각을 비율로 잰다. Stop과 SubagentStop).
+- 기계로 막는 법: 훅 `hooks/prompt-language.mjs`(UserPromptSubmit과 SubagentStart에서 매 턴 언어 안내 한 줄을 넣어 쓰기 전에 막는다), `hooks/stop-language.mjs`(이번 턴의 모든 글 조각을 비율로 잰다. Stop과 SubagentStop).
+- 기계 검사 있음: 훅 prompt-language(답을 쓰기 전)와 stop-language(쓴 뒤). 브리프에 넣지 않는다
 - 근거 강도: 강함(3회), 기록 후 재발 2
 
 ## P2. 확인한 범위만큼만 주장한다

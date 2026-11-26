@@ -41,6 +41,27 @@ test('언어: 이번 턴의 영어 중간 답을 막고, 한국어 답과 코드
   assert.equal(run('stop-language.mjs', [user('고쳐 줘'), said(english)], { stop_hook_active: true }), null);
 });
 
+test('언어(앞): 매 턴과 하위 에이전트 시작에 설정 언어 안내를 넣는다', () => {
+  const turn = run('prompt-language.mjs', [], { hook_event_name: 'UserPromptSubmit', prompt: 'fix it' });
+  assert.equal(turn.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
+  assert.match(turn.hookSpecificOutput.additionalContext, /한국어/);
+  assert.match(turn.hookSpecificOutput.additionalContext, /하위 에이전트/);
+  const sub = run('prompt-language.mjs', [], { hook_event_name: 'SubagentStart', agent_type: 'researcher' });
+  assert.equal(sub.hookSpecificOutput.hookEventName, 'SubagentStart');
+  assert.match(sub.hookSpecificOutput.additionalContext, /보고/);
+  // 언어를 바꾸면 그 언어로 쓴 안내가 나가고, 모르는 언어면 아무것도 넣지 않는다
+  const other = mkdtempSync(join(tmpdir(), 'design-hooks-lang-'));
+  try {
+    writeFileSync(join(other, 'harness.config.json'), JSON.stringify({ hooks: { language: 'en' } }));
+    const en = run('prompt-language.mjs', [], { hook_event_name: 'UserPromptSubmit', cwd: other });
+    assert.match(en.hookSpecificOutput.additionalContext, /^Write everything/);
+    writeFileSync(join(other, 'harness.config.json'), JSON.stringify({ project: { language: 'xx' }, hooks: { language: 'xx' } }));
+    assert.equal(run('prompt-language.mjs', [], { hook_event_name: 'UserPromptSubmit', cwd: other }), null);
+  } finally {
+    rmSync(other, { recursive: true, force: true });
+  }
+});
+
 test('주장: 부르지 않은 스킬로 확인했다는 줄을 막는다', () => {
   assert.equal(run('stop-claims.mjs', [user('평가해 줘'), used('Bash'), result(), said('critique-screen으로 점검했다. 위계 4점.')])?.decision, 'block');
   assert.equal(run('stop-claims.mjs', [user('평가해 줘'), used('Skill', { skill: 'visual-critique:critique-screen' }), result(), used('Bash'), result(), said('critique-screen으로 점검했다. 위계 4점.')]), null);

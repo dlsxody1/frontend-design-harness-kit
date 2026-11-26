@@ -46,6 +46,7 @@
 - 왜: 점선은 구별할 상태를 말하지 않고 미완성처럼 보인다.
 - 확인 방법: 코드 검색 `border-dashed`, `dasharray`.
 - 기계로 막는 법: 린트 `design/no-dashed-border`(점선 클래스, `strokeDasharray`, style의 dashed).
+- 기계 검사 있음: 린트 design/no-dashed-border. 브리프에 넣지 않는다
 - 근거 강도: 약함(1회)
 
 ## S7. 글자 단추는 공용 부품 하나이고 hover는 브랜드 색 면이다
@@ -70,4 +71,5 @@
 - 왜: 직접 쓴 값은 토큰을 바꿔도 따라오지 않아, 같은 부품이 화면마다 다른 색과 크기가 된다.
 - 확인 방법: 템플릿 문자열, 열 정의처럼 린트가 보지 않는 자리는 리뷰에서 본다.
 - 기계로 막는 법: 린트 `design/no-hardcoded-style`(px, 16진 색, rgb, hsl, style의 0 아닌 숫자 길이).
+- 기계 검사 있음: 린트 design/no-hardcoded-style. 브리프에 넣지 않는다
 - 근거 강도: 지적 기록 없음. 참고한 프로젝트 팀이 린트로 둔 규칙이라 토큰 규칙(L7, L8, S1)의 기계 장치로 넣었다.

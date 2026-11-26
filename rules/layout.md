@@ -14,6 +14,7 @@
 - 왜: 스크롤을 만들어 놓고 글을 자르면 스크롤의 뜻이 없다.
 - 확인 방법: 표를 넓은 폭과 좁은 폭에서 띄워 말줄임된 칸이 있는지 본다.
 - 기계로 막는 법: `design-shots`, `responsive-audit`의 `ellipsisInScroll`.
+- 기계 검사 있음: design-shots와 responsive-audit의 ellipsisInScroll. 브리프에 넣지 않는다
 - 근거 강도: 약함(1회)
 
 ## L3. 업무 화면 본문 폭을 고정하지 않는다
@@ -22,6 +23,7 @@
 - 왜: 시안의 가운데 고정 폭을 옮기면 넓은 화면에서 양옆이 비는데 표는 가로 스크롤된다.
 - 확인 방법: 1920, 1440, 1280 폭과 내비 접힘, 보조 패널 열림에서 본다.
 - 기계로 막는 법: 린트 `design/no-fixed-content-width`(`max-w-[숫자]`, `max-w-screen-*`, `max-w-2xl`~`7xl`, style `maxWidth`). 대화 상자처럼 폭이 정해진 부품은 설정 `allow`에 둔다.
+- 기계 검사 있음: 린트 design/no-fixed-content-width. 브리프에 넣지 않는다
 - 근거 강도: 약함(1회)
 
 ## L4. 같은 종류 화면은 같은 구성이다

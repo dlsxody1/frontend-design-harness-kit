@@ -11,14 +11,17 @@
 //   --role <역할>    목 계정 역할. 기본은 persona.roles의 첫 역할
 //   --name <이름>    결과 폴더 이름. 기본은 시각
 //   --config <파일>  설정 파일. 기본 harness.config.json
+//   --no-cache       캐시를 쓰지 않고 다시 찍는다
+// 캐시: 같은 커밋과 같은 바뀜(작업 상태 열쇠), 같은 대상, 폭, 역할이면 앞서 찍은 결과를 복사하고 다시 찍지 않는다(<outDir>/shots-cache.json).
 // 서버가 떠 있지 않으면 띄우고 끝나면 내린다. 이미 떠 있으면 그대로 쓰고 내리지 않는다.
 // Git Bash는 /로 시작하는 인자를 Windows 경로로 바꾼다. MSYS_NO_PATHCONV=1을 붙여 실행한다.
-import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
+import { workingStateKey } from './lib/changes.mjs';
 import { applyPersona, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, stopServers, urlFor, widthsFrom } from './lib/harness.mjs';
 
 const { values } = parseArgs({
@@ -29,6 +32,7 @@ const { values } = parseArgs({
     role: { type: 'string' },
     name: { type: 'string' },
     config: { type: 'string' },
+    'no-cache': { type: 'boolean', default: false },
   },
 });
 const config = loadConfig(values.config);
@@ -40,25 +44,40 @@ if (values.story.length && !existsSync(resolve('.storybook'))) fail('Storybook �
 const role = values.role ?? config.persona?.roles?.[0] ?? null;
 const sel = config.selectors ?? {};
 const name = values.name ?? stamp();
-const outDir = resolve(config.project?.outDir ?? '.design-review', name);
+const outRoot = resolve(config.project?.outDir ?? '.design-review');
+const outDir = resolve(outRoot, name);
 await mkdir(outDir, { recursive: true });
-
-if (values.route.length) await ensureServer(config.devServer, '개발 서버');
-if (values.story.length) await ensureServer({ ...config.storybook, readyPath: '/iframe.html' }, 'Storybook');
+const cacheFile = join(outRoot, 'shots-cache.json');
+const cache = existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, 'utf8')) : {};
+const state = values['no-cache'] ? null : workingStateKey();
+const cacheKey = (target, w) => (state ? `${state.key}|${target.kind}|${target.id}|${w.name}|${role}` : null);
+const SUFFIXES = ['.png', '.axe.json', '.overflow.json'];
 
 const targets = [
   ...values.route.map((route) => ({ kind: 'route', id: route, url: urlFor(config, route, role) })),
   ...values.story.map((id) => ({ kind: 'story', id, url: `${config.storybook.baseUrl}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story` })),
 ];
+// 모두 캐시에 있으면 서버를 띄우지 않는다
+const missing = (kind) => targets.some((t) => t.kind === kind && widths.some((w) => !cache[cacheKey(t, w)]));
+if (values.route.length && missing('route')) await ensureServer(config.devServer, '개발 서버');
+if (values.story.length && missing('story')) await ensureServer({ ...config.storybook, readyPath: '/iframe.html' }, 'Storybook');
 
 // 목 모드의 개발 도구는 제품 화면이 아니다. 그림과 접근성 검사에서 뺀다
 const DEV_TOOL_HIDDEN = sel.devTool ? `${sel.devTool} { visibility: hidden !important; }` : '';
-const manifest = { name, createdAt: new Date().toISOString(), role, shots: [] };
+const manifest = { name, createdAt: new Date().toISOString(), role, state: state ? { head: state.head, key: state.key } : null, shots: [] };
 let browser;
 try {
   browser = await chromium.launch();
   for (const target of targets) {
     for (const w of widths) {
+      const key = cacheKey(target, w);
+      const hit = key ? cache[key] : null;
+      if (hit && SUFFIXES.every((x) => existsSync(join(outRoot, hit.dir, `${hit.shot.file.replace(/.png$/, '')}${x}`)))) {
+        for (const x of SUFFIXES) await copyFile(join(outRoot, hit.dir, `${hit.shot.file.replace(/.png$/, '')}${x}`), join(outDir, `${hit.shot.file.replace(/.png$/, '')}${x}`));
+        manifest.shots.push({ ...hit.shot, cached: hit.dir });
+        console.log(`${hit.shot.file}  캐시(${hit.dir}): 같은 작업 상태라 다시 찍지 않음`);
+        continue;
+      }
       const context = await browser.newContext({ viewport: { width: w.width, height: w.height }, locale: config.project?.language === 'ko' ? 'ko-KR' : undefined });
       await applyPersona(config, context, role);
       const page = await context.newPage();
@@ -89,6 +108,7 @@ try {
         pageErrors: errors,
       };
       manifest.shots.push(shot);
+      if (key) cache[key] = { dir: name, shot };
       console.log(`${shot.file}  axe c${shot.axe.critical}/s${shot.axe.serious}  넘침 page=${shot.overflow.page} clipped=${shot.overflow.clipped} ellipsisInScroll=${shot.overflow.ellipsisInScroll} wrappedShort=${shot.overflow.wrappedShort}${errors.length ? `  페이지 오류 ${errors.length}` : ''}`);
       await context.close();
     }
@@ -98,4 +118,5 @@ try {
   stopServers();
 }
 await writeFile(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+if (state) await writeFile(cacheFile, JSON.stringify(cache, null, 2));
 console.log(`결과: ${outDir}`);
