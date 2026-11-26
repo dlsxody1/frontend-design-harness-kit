@@ -14,7 +14,9 @@
 | 확인 범위와 주장 범위가 다름: 하지 않은 점검을 했다고 쓴다 | 훅 `stop-claims`, "실제 환경에서 확인하지 못한 것" 칸 |
 | 실제 조건에서 보지 않음: 한 폭, 마우스만, 포커스 없이 본다 | `design-shots`, `responsive-audit`, `behavior-audit` |
 | 리뷰가 요청한 동작만 봄 | `agents/code-reviewer.md`, 리뷰 뒤 머지(P9) |
-| 긴 세션에서 언어와 지시가 흐름 | 훅 `stop-language`, 이어받을 때 지시 재대조(P6) |
+| 긴 세션에서 언어와 지시가 흐름 | 훅 `prompt-language`(쓰기 전), `stop-language`(쓴 뒤), 이어받을 때 지시 재대조(P6) |
+| 작은 변경에도 모든 점검을 돌려 토큰이 샌다 | `scripts/plan-checks.mjs`(바뀐 범위로 점검 고르기), 결과 캐시, docs/token-budget.md |
+| 여러 작업자가 나눠 하면 결과를 한눈에 볼 수 없다 | 조정자 `agents/coordinator.md`, `scripts/final-report.mjs`(마지막 확인 페이지) |
 | 규칙과 장치의 어긋남: 규칙이 바뀌어도 정의와 점검표가 옛 판 | 규칙 정본 한 곳(`rules/`), 바꿀 때 옮겨 적은 곳 함께 고치기(P14) |
 
 ## 2. 구성
@@ -25,12 +27,15 @@ rules/                    규칙 정본. 규칙 / 왜 / 확인 방법 / 기계�
   component-contract.md (C)  workflow.md (P)
 checklist/ui-checklist.md 화면 점검표 틀(M 동작, L 배치, S 모양, W 문구)
 skills-map.md             단계별 디자인 스킬과 평가 칸 나누기, 설치 방법
-agents/                   Claude Code 에이전트 정의: implementer, code-reviewer, design-reviewer, researcher, test-runner
+agents/                   Claude Code 에이전트 정의: coordinator, implementer, ui-implementer, code-reviewer, design-reviewer, researcher, test-runner
+skills/harness-setup/     설치할 때 사용자에게 차례로 물어 설정을 채우는 스킬
 lint/                     oxlint JS 플러그인(ESLint 규칙 꼴), 예시 설정, 시험
-scripts/                  Playwright 점검: design-shots, behavior-audit, responsive-audit, 문법 검사
-hooks/                    Claude Code 훅: 언어, 확인 주장, 화면 파일 점검표, settings.json 조각
-templates/                PR 본문, 작업 브리프, 이슈 가정 줄 양식
-docs/lessons.md           실패 유형과 근거 표
+scripts/                  Playwright 점검(design-shots, behavior-audit, responsive-audit), 점검 계획(plan-checks),
+                          마지막 확인 페이지(final-report), 설치 답 적용(setup-apply), 문법 검사, 시험
+hooks/                    Claude Code 훅: 언어(앞, 뒤), 확인 주장, 화면 파일 점검표, settings.json 조각
+templates/                PR 본문, 작업 브리프, 이슈 가정 줄, CLAUDE.md 조각, 마지막 확인 페이지 틀
+docs/                     lessons(실패 유형과 근거), flow(흐름, md와 html), token-budget, model-routing, results(실험, md와 html)
+examples/                 sample-app(실험용 표본 앱: 도서 대여 관리), experiment(하네스 유무 비교 실행기)
 harness.config.example.json  고객사마다 바꿀 값(한 파일)
 ```
 
@@ -65,9 +70,13 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
 | `scripts/design-shots.mjs` | 화면과 story를 정한 폭으로 찍고 axe 접근성 검사, 잘림과 넘침, 짧은 값 줄바꿈을 잰다 | png, `*.axe.json`, `*.overflow.json`, `manifest.json` |
 | `scripts/behavior-audit.mjs` | 떠 있는 창(바깥, body Esc, 창 안 Esc, 포커스 복귀, [초기화], 테두리 색), 기간 달력 같은 날 두 번, 덮는 창(어두운 바깥, Esc, 포커스 복귀), 검색 칸 Esc를 실제 마우스 좌표 클릭과 키보드로 잰다 | `behavior.json`, `behavior.md` |
 | `scripts/responsive-audit.mjs` | 설정 폭마다 문서 넘침, 잘린 글, 스크롤 안 말줄임, 짧은 값 줄바꿈, 같은 줄 카드 높이, 작은 누를 자리(기본 44px)를 잰다 | `responsive.json`, `responsive.md` |
+| `scripts/plan-checks.mjs` | git diff(또는 `--files`)로 바뀐 범위의 수준(문구만, 화면, 공용 부품, 업무 규칙, 전체)을 정하고 돌릴 점검, 맡길 작업자, 브리프에 넣을 규칙 번호를 낸다 | 콘솔, `--json` |
+| `scripts/final-report.mjs` | 바뀐 파일, 화면별 전후 캡처, 점검 요약, 조정자 메모를 모아 마지막 확인 페이지를 만든다 | `final-report.html`, `.json` |
+| `scripts/setup-apply.mjs` | 설치 질문의 답을 설정과 규칙의 팀 합의 자리에 적는다 | `harness.config.json`, `rules/` |
 | `scripts/check-syntax.mjs` | 하네스의 js를 `node --check`로 문법 검사 | 콘솔 |
 
 - 안전: 점검 스크립트는 이름이 `safety.neverClick`(저장, 승인, 삭제 등)이나 `safety.skipDownloads`에 걸린 단추를 누르지 않는다. 창을 여는 단추 후보는 `safety.dialogOpeners`에 걸린 것만 누른다. 목 서버에서 돌린다. 실제 데이터가 있는 서버에는 돌리지 않는다.
+- 결과 캐시: `design-shots`는 같은 작업 상태(HEAD와 커밋하지 않은 바뀜)에서 같은 대상, 폭, 역할을 이미 찍었으면 다시 찍지 않는다(`--no-cache`로 끈다).
 - StrictMode 함정: 덮는 창의 포커스 복귀가 일부 창에서만 실패하면 개발 모드 StrictMode 때문일 수 있다. `behavior-audit --strict-off`(설정 `strictModeProbe`)로 이 브라우저에서만 StrictMode를 빼고 다시 잰다(rules/component-contract.md C3).
 - 스크립트는 입력을 흉내 낸다. 실제 한글 입력기, 터치, 화면 읽기 프로그램은 따로 확인하고 보고에 구별해 적는다.
 
@@ -75,6 +84,7 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
 
 | 훅 | 이벤트 | 하는 일 |
 | --- | --- | --- |
+| `hooks/prompt-language.mjs` | UserPromptSubmit, SubagentStart | 매 턴과 하위 에이전트 시작에 설정 언어로 쓰라는 한 줄을 넣는다(쓰기 전에 막는다) |
 | `hooks/stop-language.mjs` | Stop, SubagentStop | 이번 턴에 사용자에게 쓴 모든 글 조각이 사용자 언어인지 비율로 잰다(지금은 한국어) |
 | `hooks/stop-claims.mjs` | Stop, SubagentStop | 부르지 않은 스킬로 확인했다는 줄, 확인 도구를 쓰지 않은 턴의 확인 주장을 막는다 |
 | `hooks/post-edit-screen.mjs` | PostToolUse(Edit, Write, MultiEdit) | 화면 파일을 고치면 세션에 적고, 처음 한 번 점검표와 전수 목록을 알린다 |
@@ -88,9 +98,9 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
 
 1. **하네스 복사(5분).** 이 저장소를 `<프로젝트>/design-harness/`로 복사한다(`git subtree`나 파일 복사). `node_modules`는 복사하지 않는다.
 2. **의존성(5분).** 프로젝트의 프론트 `package.json`에 개발 의존성을 더한다: `@playwright/test`, `@axe-core/playwright`, `oxlint`. 이미 있으면 그 판을 쓴다. 브라우저가 없으면 `npx playwright install chromium`.
-3. **설정(15분).** `design-harness/harness.config.example.json`을 `<프로젝트>/harness.config.json`으로 복사하고 4절의 값을 고친다. 처음에는 `devServer`, `persona`, `routes.list` 세 개, `selectors.main`만 맞춰도 스크립트가 돈다.
+3. **설정(15분).** Claude Code에서 `harness-setup` 스킬을 부른다("하네스 설정"). 스킬이 프로젝트에서 찾을 수 있는 것을 먼저 찾고, 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의를 몇 개씩 묻는다. 답은 `scripts/setup-apply.mjs`가 `<프로젝트>/harness.config.json`과 규칙의 팀 합의 자리에 적고, `setup.completed`를 남겨 다음부터 다시 묻지 않는다. 스킬을 쓰지 않으면 `design-harness/harness.config.example.json`을 복사해 4절의 값을 손으로 고친다. 처음에는 `devServer`, `persona`, `routes.list` 세 개, `selectors.main`만 맞춰도 스크립트가 돈다. (5단계의 스킬 복사를 먼저 한다.)
 4. **린트(10분).** 프로젝트의 `.oxlintrc.json`에 `design-harness/lint/oxlintrc.example.json`의 `jsPlugins`, `settings`, `rules`를 합친다. `npx oxlint`를 돌려 처음 나온 위반 수를 기록한다. 기존 위반이 많으면 규칙을 `"warn"`으로 시작하고, 고친 뒤 `"error"`로 올린다. 공용 장치 파일(겹침 부품, 덮는 창 훅, 모달)은 `lint.<규칙>.allow`에 넣는다.
-5. **에이전트와 훅(10분).** `design-harness/agents/*.md`를 `<프로젝트>/.claude/agents/`로 복사한다. `design-harness/hooks/settings.example.json`의 `hooks`를 `<프로젝트>/.claude/settings.json`에 합친다. 훅 시험: `cd design-harness && npm install && npm test`.
+5. **에이전트, 훅, 스킬(10분).** `design-harness/agents/*.md`를 `<프로젝트>/.claude/agents/`로, `design-harness/skills/harness-setup/`을 `<프로젝트>/.claude/skills/harness-setup/`으로 복사한다. `design-harness/templates/CLAUDE.harness.md`를 프로젝트 `CLAUDE.md`(또는 AGENTS.md)에 붙인다. `design-harness/hooks/settings.example.json`의 `hooks`를 `<프로젝트>/.claude/settings.json`에 합친다. 훅 시험: `cd design-harness && npm install && npm test`.
 6. **스킬(5분).** [skills-map.md](skills-map.md) 10절대로 디자인 스킬 플러그인을 설치한다.
 7. **점검표와 규칙(5분).** `design-harness/checklist/ui-checklist.md`를 프로젝트 문서 자리로 복사하고, 설정 `project.checklist`를 그 경로로 바꾼다. 팀 규칙과 어긋나는 하네스 규칙(팀 합의의 예로 적은 것: M2, L9, S8, W1의 표기, P8, P9, P10)을 팀 합의로 바꾼다.
 8. **첫 실행(5분).** 목 서버를 띄우고 화면 하나로 돌린다.
@@ -124,15 +134,25 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
 | `strictModeProbe` | StrictMode를 끌 때 바꿀 모듈 주소와 글(선택) | behavior-audit `--strict-off` |
 | `lint.<규칙>` | 린트 규칙 옵션(`files`, `allow`, `hint`, 규칙별 값) | 린트 |
 | `hooks` | 언어 비율, 확인 낱말, 확인 도구 이름, 점검표 표시, 확인을 따질 스킬 이름 | 훅 |
+| `commands` | 린트, 타입 검사, 빌드, 시험 명령(plan-checks가 점검 명령에 쓴다) | plan-checks |
+| `routes.list[].source` | 그 경로를 여는 화면 파일(glob). 바뀐 화면 파일에서 경로를 찾는다 | plan-checks, final-report |
+| `product`, `design`, `team` | 설치 질문의 답: 제품과 사용자, 부품 형태(표, 상세, 밀도, 모서리, 아이콘), 팀 합의(PR, 머지, 정본, 가정) | 에이전트가 읽는다 |
+| `setup` | 설치 질문을 마친 날짜. 있으면 harness-setup이 다시 묻지 않는다 | harness-setup |
 
 이 파일 밖(규칙 문서, 스크립트, 린트 코드)에는 고객사 값을 쓰지 않는다. 고객사 값이 필요해지면 설정 키를 더한다.
 
 ## 5. 쓰는 흐름
 
-1. 조정자가 `templates/brief.md`로 브리프를 쓰고 `agents/researcher.md`로 전수 목록과 공용 부품을 찾는다.
-2. `agents/implementer.md`가 구현 스킬을 짚으며 만들고, 린트와 스크립트, 점검표로 셀프 점검한다.
-3. 조정자가 `agents/design-reviewer.md`(캡처와 측정 결과)와 `agents/code-reviewer.md`(diff와 요청 목록)를 따로 띄운다. 둘 다 구현자의 결론을 받지 않는다.
-4. PR 본문은 `templates/pr-body.md`. 머지는 팀 규칙대로 사람이 정한다.
+흐름 그림은 [docs/flow.md](docs/flow.md)와 [docs/flow.html](docs/flow.html)에 있다.
+
+1. 조정자(`agents/coordinator.md`, opus)가 요청 목록을 만들고 `scripts/plan-checks.mjs --files`로 점검 계획을 받는다.
+2. 조각마다 `templates/brief.md`로 브리프를 쓴다. 작업자와 모델은 [docs/model-routing.md](docs/model-routing.md)대로 고른다(정해진 배치는 ui-implementer(haiku), 업무 규칙과 상태는 implementer(sonnet)). 공용 부품을 바꾸면 `agents/researcher.md`로 전수 목록을 먼저 만든다.
+3. 작업자가 구현 스킬을 짚으며 만들고, 계획의 점검(린트, 스크립트, 점검표)으로 셀프 점검한다. 명령 실행은 `agents/test-runner.md`(haiku)가 요약해 돌려준다.
+4. 조정자가 `agents/design-reviewer.md`(캡처와 측정 결과)와 `agents/code-reviewer.md`(diff와 요청 목록)를 따로 띄운다. 둘 다 구현자의 결론을 받지 않는다.
+5. PR 본문은 `templates/pr-body.md`. 머지는 팀 규칙대로 사람이 정한다.
+6. 조정자가 `scripts/final-report.mjs`로 마지막 확인 페이지(화면별 변경, 전후 캡처, 점수, 확인하지 못한 것, 남은 판단)를 만들어 Artifact 도구로 사용자에게 보인다.
+
+토큰을 아끼는 방법은 [docs/token-budget.md](docs/token-budget.md), 하네스가 실제로 차이를 내는지 잰 실험은 [docs/results.md](docs/results.md)에 있다.
 
 ## 6. 이 하네스를 고칠 때
 

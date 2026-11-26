@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하네스 흐름</title>
+<meta name="description" content="프롬프트가 들어와서 결과물이 나오기까지 프론트엔드 디자인 하네스가 거치는 단계. 예시 프롬프트마다 도는 단계가 다르다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --line: #d8e0e8;
+  --ink: #1b2430;
+  --muted: #5b6878;
+  --faint: #9aa5b1;
+  --accent: #175cd3;
+  --accent-soft: #e8f0fc;
+  --good: #1a7f4b;
+  --good-soft: #e6f4ec;
+  --radius: 8px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161d;
+    --surface: #1a212b;
+    --line: #2c3643;
+    --ink: #e6ebf1;
+    --muted: #9aa7b6;
+    --faint: #5f6b79;
+    --accent: #6ea2ff;
+    --accent-soft: #1d2b44;
+    --good: #5cc98f;
+    --good-soft: #17301f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161d;
+  --surface: #1a212b;
+  --line: #2c3643;
+  --ink: #e6ebf1;
+  --muted: #9aa7b6;
+  --faint: #5f6b79;
+  --accent: #6ea2ff;
+  --accent-soft: #1d2b44;
+  --good: #5cc98f;
+  --good-soft: #17301f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 'Noto Sans KR', system-ui, sans-serif; overflow-wrap: anywhere; }
+.page { max-width: 1040px; margin: 0 auto; padding: 32px 16px 64px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; }
+h2 { font-size: 18px; margin: 36px 0 12px; }
+p { margin: 0 0 8px; }
+.lead { color: var(--muted); max-width: 680px; }
+button { font: inherit; color: inherit; }
+.theme { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 4px 12px; cursor: pointer; }
+.theme:hover { border-color: var(--accent); }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.tab { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 8px 14px; cursor: pointer; text-align: left; }
+.tab:hover { border-color: var(--accent); }
+.tab[aria-selected="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+.tab:focus-visible, .theme:focus-visible { outline: none; border-color: var(--accent); }
+.prompt { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.prompt b { display: block; font-size: 17px; }
+.prompt span { color: var(--muted); }
+.flow { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 0; }
+.step { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding-bottom: 14px; }
+.step::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: var(--line); }
+.step:last-child::before { display: none; }
+.num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--good-soft); color: var(--good); border: 1px solid var(--good); position: relative; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.card header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.card h3 { font-size: 15px; margin: 0; }
+.dev { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--muted); }
+.state { margin-left: auto; font-size: 13px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; background: var(--good-soft); color: var(--good); }
+.what { margin: 4px 0 0; }
+.note { margin: 4px 0 0; color: var(--accent); }
+.out { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.skip .num { background: transparent; color: var(--faint); border-color: var(--line); }
+.skip .card { background: transparent; border-style: solid; color: var(--faint); }
+.skip .card h3, .skip .what, .skip .out, .skip .dev { color: var(--faint); }
+.skip .state { background: transparent; color: var(--faint); border: 1px solid var(--line); }
+.skip .note { color: var(--muted); }
+.result { margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.result ul { margin: 6px 0 0; padding-left: 20px; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; min-width: 640px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td.no { color: var(--faint); }
+footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>하네스 흐름</h1>
+      <p class="lead">프롬프트를 넣으면 하네스가 바뀔 범위로 점검을 고르고, 맞는 모델의 작업자가 공용 부품을 따라 만들고, 기계 검사와 따로 띄운 평가를 거쳐 마지막 확인 페이지를 낸다. 아래에서 예시 프롬프트를 고르면 도는 단계와 빠지는 단계가 바뀐다.</p>
+    </div>
+    <button class="theme" type="button" id="theme">테마 바꾸기</button>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="예시 프롬프트" id="tabs"></div>
+  <div class="prompt" id="prompt" role="tabpanel" aria-live="polite"></div>
+  <ol class="flow" id="flow"></ol>
+  <h2>나오는 것</h2>
+  <div class="result" id="result"></div>
+
+  <h2>한눈에 비교</h2>
+  <div class="scroll"><table id="compare"></table></div>
+
+  <footer>정본은 docs/flow.md다. 단계의 자세한 규칙은 agents/coordinator.md, docs/token-budget.md, docs/model-routing.md에 있다.</footer>
+</div>
+<script>
+(function () {
+  var EXAMPLES = [
+    { id: 'screen', label: '목록 화면과 상세 서랍', prompt: '조회 조건이 있는 목록 화면과 상세 서랍을 만들어', level: '화면',
+      why: '새 화면 파일 하나와 라우트 목록이 바뀐다. 같은 종류 화면(도서 목록)과 서랍 부품이 이미 있다.',
+      result: ['새 화면 코드와 라우트 등록', 'PR 본문: 요청 밖 변경, 검증 원문, 디자인 평가 표', '마지막 확인 페이지: 새 화면 캡처, 점수, 확인하지 못한 것'] },
+    { id: 'copy', label: '버튼 글자 하나', prompt: '버튼 글자 하나 바꿔', level: '문구만',
+      why: '화면 파일에서 따옴표 안 글만 바뀐다. 클래스와 스타일 글은 그대로다.',
+      result: ['글 한 줄 바꾼 코드', '린트 결과 한 줄', '끝내기 훅을 지난 짧은 보고'] },
+    { id: 'shared', label: '드롭다운 닫힘', prompt: '모든 드롭다운이 Esc로 닫히게 고쳐', level: '공용 부품',
+      why: '떠 있는 창 공용 부품과 닫힘 훅이 바뀐다. 그 부품을 쓰는 화면 모두가 영향을 받는다.',
+      result: ['공용 부품 코드와 전수 목록 표', '모든 화면의 동작 점검 결과', '리뷰 지적과 처리', '마지막 확인 페이지: 화면별 동작 점검, 남은 판단'] },
+  ];
+  // run: 예시마다 도는가(true), 빠지는가(false). note: 그 예시에서 하는 일
+  var STEPS = [
+    { name: '설치 질문', dev: 'skills/harness-setup', what: '처음 한 번 제품, 디자인 시스템, 부품 형태, 폭, 표기, 도구, 팀 합의를 묻고 설정에 적는다.', out: 'harness.config.json, 규칙의 팀 합의 줄',
+      run: { screen: false, copy: false, shared: false }, note: { screen: '이미 설정이 끝나 다시 묻지 않는다', copy: '이미 설정이 끝나 다시 묻지 않는다', shared: '이미 설정이 끝나 다시 묻지 않는다' } },
+    { name: '언어 안내', dev: 'hooks/prompt-language.mjs', what: '매 턴과 하위 에이전트 시작에 설정 언어로 쓰라는 한 줄을 넣는다.', out: '문맥 한 줄',
+      run: { screen: true, copy: true, shared: true }, note: {} },
+    { name: '요청 목록과 점검 계획', dev: 'coordinator(opus), scripts/plan-checks.mjs', what: '요청을 번호 목록으로 옮기고, 바뀔 파일로 수준을 정해 돌릴 점검과 브리프에 넣을 규칙 번호를 고른다.', out: '수준, 점검 목록, 규칙 번호',
+      run: { screen: true, copy: true, shared: true }, note: { screen: '수준: 화면. 대상 /loans', copy: '수준: 문구만. 린트만 남는다', shared: '수준: 공용 부품. 떠 있는 창 가족' } },
+    { name: '같은 종류 전수 목록', dev: 'researcher(sonnet)', what: '같은 종류 부품을 코드 검색으로 모두 찾는다. 예시가 아니라 검색 결과가 목록이다.', out: '가족, 검색어, 파일:행',
+      run: { screen: false, copy: false, shared: true }, note: { shared: '드롭다운, 달력, 메뉴, 칩의 창을 모두 찾는다' } },
+    { name: '브리프와 만들기', dev: 'ui-implementer(haiku) / implementer(sonnet)', what: '브리프의 고칠 파일만 고친다. 공용 부품과 같은 종류 화면을 따라 만들고 구현 스킬을 짚는다.', out: '코드',
+      run: { screen: true, copy: true, shared: true }, note: { screen: 'haiku: 도서 목록을 따라 만든다', copy: 'haiku: 글만 고친다', shared: 'sonnet: 공용 닫힘 장치를 고친다' } },
+    { name: '린트', dev: 'lint/ design/* 규칙', what: '본문 폭 고정, 점선, 색과 px, 무거운 포커스, 배지 앞 점, 문서 리스너, 상대 날짜, "일괄" 같은 금지 패턴을 잡는다.', out: '위반 목록',
+      run: { screen: true, copy: true, shared: true }, note: { copy: '바뀐 파일만' } },
+    { name: '타입 검사와 시험', dev: 'test-runner(haiku)', what: '명령을 돌리고 통과와 실패 수, 실패 첫 줄만 돌려준다.', out: '요약 몇 줄',
+      run: { screen: true, copy: false, shared: true }, note: { copy: '문구만이라 빠진다' } },
+    { name: '캡처와 접근성', dev: 'scripts/design-shots.mjs', what: '정한 폭으로 찍고 axe 위반, 잘림과 넘침을 잰다. 같은 작업 상태면 캐시를 쓴다.', out: 'png, axe.json, overflow.json',
+      run: { screen: true, copy: false, shared: true }, note: { screen: '새 화면만', shared: '그 부품을 쓰는 화면' } },
+    { name: '동작 점검', dev: 'scripts/behavior-audit.mjs', what: '떠 있는 창과 덮는 창을 실제 마우스 좌표와 키보드로 연다: 바깥 누름, Esc, 포커스 복귀, 초기화.', out: 'behavior.md',
+      run: { screen: true, copy: false, shared: true }, note: { screen: '새 화면의 칩, 서랍, 검색 칸', shared: '모든 화면' } },
+    { name: '반응형 점검', dev: 'scripts/responsive-audit.mjs', what: '설정 폭마다 문서 넘침, 잘린 글, 짧은 값 줄바꿈, 카드 어긋남, 작은 누를 자리를 잰다.', out: 'responsive.md',
+      run: { screen: true, copy: false, shared: true }, note: { screen: '새 화면', shared: '쓰는 화면' } },
+    { name: '디자인 평가', dev: 'design-reviewer(sonnet)', what: '만든 쪽과 다른 에이전트가 칸마다 스킬 하나로 본다: critique-screen 7항목, impeccable(AI 티만), 접근성.', out: '점수표, 꼭 고칠 것',
+      run: { screen: true, copy: false, shared: true }, note: { screen: '새 화면 하나', shared: '대표 화면 하나' } },
+    { name: '코드 리뷰', dev: 'code-reviewer(opus)', what: 'diff와 요청 목록만 받아 요청 밖 변경과 전수 누락을 찾는다.', out: '지적 목록',
+      run: { screen: false, copy: false, shared: true }, note: { shared: '전수 누락을 본다' } },
+    { name: '끝내기 훅', dev: 'stop-language, stop-claims, stop-checklist', what: '다른 언어로 쓴 글, 하지 않은 확인 주장, 점검표 줄 없이 끝내기를 막고 고칠 방법을 알린다.', out: '막을 때 안내',
+      run: { screen: true, copy: true, shared: true }, note: { copy: '화면 파일을 고쳤으므로 점검표 줄이 필요하다. 문구 항목(W)만 적는다' } },
+    { name: '마지막 확인 페이지', dev: 'scripts/final-report.mjs', what: '화면별 변경, 전후 캡처, 점수, 확인하지 못한 것, 남은 판단을 한 장으로 모아 Artifact로 보인다.', out: 'HTML 한 장',
+      run: { screen: true, copy: false, shared: true }, note: { screen: '전후 캡처 하나와 점수', copy: '작은 변경은 보고 한 줄로 끝낸다', shared: '화면별 동작 점검과 리뷰 지적' } },
+  ];
+  var current = 0;
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var tabs = document.getElementById('tabs');
+  EXAMPLES.forEach(function (ex, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tab';
+    b.setAttribute('role', 'tab');
+    b.id = 'tab-' + ex.id;
+    b.textContent = ex.label;
+    b.addEventListener('click', function () { select(i, false); });
+    b.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        select((i + (e.key === 'ArrowRight' ? 1 : EXAMPLES.length - 1)) % EXAMPLES.length, true);
+      }
+    });
+    tabs.appendChild(b);
+  });
+  function select(i, focus) {
+    current = i;
+    var ex = EXAMPLES[i];
+    Array.prototype.forEach.call(tabs.children, function (b, j) {
+      b.setAttribute('aria-selected', j === i ? 'true' : 'false');
+      b.tabIndex = j === i ? 0 : -1;
+      if (j === i && focus) b.focus();
+    });
+    var prompt = document.getElementById('prompt');
+    prompt.setAttribute('aria-labelledby', 'tab-' + ex.id);
+    var running = STEPS.filter(function (s) { return s.run[ex.id]; }).length;
+    prompt.innerHTML = '<b>' + esc(ex.prompt) + '</b><span>수준: ' + esc(ex.level) + '. ' + esc(ex.why) + ' 단계 ' + STEPS.length + '개 가운데 ' + running + '개가 돈다.</span>';
+    var n = 0;
+    document.getElementById('flow').innerHTML = STEPS.map(function (s) {
+      var on = s.run[ex.id];
+      var note = s.note[ex.id];
+      return '<li class="step' + (on ? '' : ' skip') + '"><span class="num" aria-hidden="true">' + (on ? ++n : '') + '</span><div class="card"><header><h3>' + esc(s.name) + '</h3><span class="dev">' + esc(s.dev) + '</span><span class="state">' + (on ? '돈다' : '안 돈다') + '</span></header>' +
+        '<p class="what">' + esc(s.what) + '</p>' + (note ? '<p class="note">' + esc(note) + '</p>' : '') + (on ? '<p class="out">나오는 것: ' + esc(s.out) + '</p>' : '') + '</div></li>';
+    }).join('');
+    document.getElementById('result').innerHTML = '<b>' + esc(ex.label) + '</b><ul>' + ex.result.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>';
+  }
+  var table = '<thead><tr><th>단계</th>' + EXAMPLES.map(function (e) { return '<th>' + esc(e.label) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  STEPS.forEach(function (s) {
+    table += '<tr><td>' + esc(s.name) + '</td>' + EXAMPLES.map(function (e) { return s.run[e.id] ? '<td>돈다' + (s.note[e.id] ? ': ' + esc(s.note[e.id]) : '') + '</td>' : '<td class="no">안 돈다</td>'; }).join('') + '</tr>';
+  });
+  document.getElementById('compare').innerHTML = table + '</tbody>';
+  select(0, false);
+  var root = document.documentElement;
+  document.getElementById('theme').addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') ? root.getAttribute('data-theme') === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+  });
+})();
+</script>
+</body>
+</html>

@@ -14,7 +14,7 @@ const walk = (dir) => {
     else if (/\.(m?js|cjs)$/.test(name)) files.push(p);
   }
 };
-for (const d of ['scripts', 'hooks', 'lint']) walk(join(root, d));
+for (const d of ['scripts', 'hooks', 'lint', 'examples/experiment']) walk(join(root, d));
 let failed = 0;
 for (const f of files) {
   const r = spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' });

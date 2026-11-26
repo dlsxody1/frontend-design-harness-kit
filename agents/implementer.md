@@ -11,6 +11,7 @@ model: sonnet
 2. 하네스 규칙 `design-harness/rules/`에서 브리프가 가리킨 번호의 본문을 읽는다. 화면 작업이면 `design-harness/checklist/ui-checklist.md`(프로젝트 사본이 있으면 그것)를 읽는다.
 3. 브리프의 이슈를 읽는다. 가정은 이슈가 정본이다.
 4. 브리프의 기준 커밋에서 브랜치를 딴다.
+5. 브리프의 "점검 계획"을 확인한다. 없으면 `node design-harness/scripts/plan-checks.mjs --files <고칠 파일>`로 받는다. 계획에 있는 점검만 돌린다(docs/token-budget.md).
 
 ## 같은 종류 전수 목록을 먼저 만든다
 규칙을 적용하거나 부품을 고치기 전에, 그 규칙이 말하는 대상의 가족(`rules/component-contract.md` C1 표)을 이름 짓고 코드 검색으로 전체 목록을 만든다. 브리프에 든 예시가 아니라 검색 결과가 목록이다. 항목마다 처리(고침, 이미 맞음, 제외와 이유)를 보고에 적는다.
@@ -31,7 +32,7 @@ model: sonnet
 
 ## 끝내기 전에
 1. 변경한 프로젝트의 빌드, 형식 검사, 린트, 관련 시험을 실제로 돌린다. 돌리지 않은 검증을 통과라고 쓰지 않는다.
-2. 화면 작업이면:
+2. `node design-harness/scripts/plan-checks.mjs`로 실제 바뀐 범위의 계획을 다시 받고, 그 점검을 돌린다. 화면 작업이면:
    - `node design-harness/scripts/design-shots.mjs --route <바뀐 화면>`으로 찍는다.
    - 떠 있는 창, 덮는 창, 입력 부품을 건드렸으면 `node design-harness/scripts/behavior-audit.mjs --route <바뀐 화면>`을 돌린다.
    - 배치를 건드렸으면 `node design-harness/scripts/responsive-audit.mjs --route <바뀐 화면>`을 돌린다.

@@ -176,3 +176,46 @@ test('마지막 확인 페이지: 메모와 전후 캡처를 한 장에 담는�
   assert.equal(again.status, 0, again.stderr);
   gitIn('checkout', '--', 'src/pages/ListPage.tsx');
 });
+
+test('설치 질문의 답을 설정과 규칙의 팀 합의 자리에 적고, 다시 돌려도 같다', () => {
+  // 하네스 사본(규칙을 고치므로 저장소의 rules를 쓰지 않는다)
+  const h = mkdtempSync(join(tmpdir(), 'design-setup-'));
+  try {
+    const harnessRoot = join(scripts, '..');
+    for (const rel of ['scripts/setup-apply.mjs', 'harness.config.example.json', 'rules/behavior.md', 'rules/wording.md', 'rules/workflow.md']) {
+      mkdirSync(dirname(join(h, 'design-harness', rel)), { recursive: true });
+      writeFileSync(join(h, 'design-harness', rel), readFileSync(join(harnessRoot, rel)));
+    }
+    writeFileSync(join(h, 'answers.json'), JSON.stringify({
+      product: { kind: '업무 관리 화면', users: '매일 오래 쓰는 사무 담당' },
+      language: 'ko', support: 'desktop', designSystem: { mode: 'tokenize', tokensFile: 'src/styles/tokens.css' },
+      table: 'both', detail: 'drawer', paging: 'pages', icons: 'meaningful', density: 'normal', corners: 'small',
+      dateFormat: 'dots', timeFormat: '24h', relativeDates: 'never',
+      tools: { lint: 'oxlint', test: 'vitest' }, persona: { method: 'query', key: 'as', roles: ['admin', 'member'] },
+      team: { prState: 'ready', merge: 'afterReview', source: 'code', assumptions: 'issue' },
+    }));
+    const apply = () => spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', '2026-11-26'], { cwd: h, encoding: 'utf8' });
+    const r = apply();
+    assert.equal(r.status, 0, r.stderr);
+    const config = JSON.parse(readFileSync(join(h, 'harness.config.json'), 'utf8'));
+    assert.equal(config.setup.completed, '2026-11-26');
+    assert.equal(config.dateFormat.display, 'YYYY.MM.DD');
+    assert.equal(config.minTouchTarget, 24);
+    assert.deepEqual(config.widths.map((w) => w.name), ['full', 'wide', 'panel', 'laptop']);
+    assert.equal(config.persona.method, 'query');
+    assert.equal(config.commands.test, 'npx vitest run');
+    assert.match(config.design.detail, /서랍/);
+    const workflow = readFileSync(join(h, 'design-harness/rules/workflow.md'), 'utf8');
+    assert.match(workflow, /- 이 팀의 합의: 코드가 화면의 정본이다/);
+    assert.match(readFileSync(join(h, 'design-harness/rules/wording.md'), 'utf8'), /- 이 팀의 합의: 날짜는 YYYY\.MM\.DD/);
+    // 다시 돌려도 줄이 늘지 않는다
+    assert.equal(apply().status, 0);
+    const again = readFileSync(join(h, 'design-harness/rules/workflow.md'), 'utf8');
+    assert.equal(again.split('- 이 팀의 합의:').length, workflow.split('- 이 팀의 합의:').length);
+    // 팀 합의 줄은 그 규칙 절 안에 있다(다음 규칙 머리 앞)
+    const p10 = again.slice(again.indexOf('## P10.'), again.indexOf('## P11.'));
+    assert.match(p10, /이 팀의 합의/);
+  } finally {
+    rmSync(h, { recursive: true, force: true });
+  }
+});
