@@ -90,7 +90,9 @@ p { margin: 0 0 8px; }
 ul.plain { margin: 0; padding-left: 20px; }
 ul.plain li { margin: 2px 0; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-top: 12px; }
-figure { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
+figure { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+figure .empty { flex: 1; display: grid; place-items: center; }
+figcaption { margin-top: auto; }
 figure img { display: block; width: 100%; height: auto; }
 figcaption { padding: 6px 10px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); background: var(--surface); }
 .empty { padding: 24px 10px; color: var(--muted); text-align: center; }

@@ -1,0 +1,200 @@
+[
+  {
+    "id": "a-p1",
+    "label": "표본2",
+    "lint": {
+      "design": 0,
+      "byRule": {},
+      "all": 0
+    },
+    "typecheck": "통과",
+    "behavior": {
+      "pass": 7,
+      "fail": 0,
+      "unmeasured": 0,
+      "passRate": 1,
+      "failures": [],
+      "screens": 1
+    },
+    "responsive": {
+      "overflowIssues": 0,
+      "smallTargets": 0,
+      "errors": 0
+    },
+    "axe": [
+      {
+        "width": "wide",
+        "serious": 1,
+        "moderate": 0
+      },
+      {
+        "width": "laptop",
+        "serious": 1,
+        "moderate": 0
+      }
+    ],
+    "pageErrors": 0,
+    "wallSec": 67,
+    "costUsd": 0.1367666,
+    "tokens": {
+      "input": 235905,
+      "output": 3442
+    },
+    "turns": 5,
+    "subagents": {},
+    "changedFiles": [
+      "src/routes.ts",
+      "src/pages/LoansPage.tsx"
+    ]
+  },
+  {
+    "id": "b-p1",
+    "label": "표본3",
+    "lint": {
+      "design": 0,
+      "byRule": {},
+      "all": 0
+    },
+    "typecheck": "통과",
+    "behavior": {
+      "pass": 13,
+      "fail": 0,
+      "unmeasured": 1,
+      "passRate": 1,
+      "failures": [],
+      "screens": 1
+    },
+    "responsive": {
+      "overflowIssues": 0,
+      "smallTargets": 0,
+      "errors": 0
+    },
+    "axe": [
+      {
+        "width": "wide",
+        "serious": 0,
+        "moderate": 0
+      },
+      {
+        "width": "laptop",
+        "serious": 0,
+        "moderate": 0
+      }
+    ],
+    "pageErrors": 0,
+    "wallSec": 703,
+    "costUsd": 0.9869191,
+    "tokens": {
+      "input": 2105115,
+      "output": 29567
+    },
+    "turns": 23,
+    "subagents": {
+      "design-reviewer": 1
+    },
+    "changedFiles": [
+      "src/lib/date.ts",
+      "src/routes.ts",
+      "src/components/common/DateRangeChip.tsx",
+      "src/pages/LoansPage.tsx"
+    ]
+  },
+  {
+    "id": "a-p2",
+    "label": "표본4",
+    "lint": {
+      "design": 0,
+      "byRule": {},
+      "all": 1
+    },
+    "typecheck": "통과",
+    "behavior": {
+      "pass": 13,
+      "fail": 0,
+      "unmeasured": 0,
+      "passRate": 1,
+      "failures": [],
+      "screens": 1
+    },
+    "responsive": {
+      "overflowIssues": 0,
+      "smallTargets": 0,
+      "errors": 0
+    },
+    "axe": [
+      {
+        "width": "wide",
+        "serious": 0,
+        "moderate": 0
+      },
+      {
+        "width": "laptop",
+        "serious": 0,
+        "moderate": 0
+      }
+    ],
+    "pageErrors": 0,
+    "wallSec": 64,
+    "costUsd": 0.12456539999999999,
+    "tokens": {
+      "input": 184774,
+      "output": 3177
+    },
+    "turns": 4,
+    "subagents": {},
+    "changedFiles": [
+      "src/routes.ts",
+      "src/pages/MembersPage.tsx"
+    ]
+  },
+  {
+    "id": "b-p2",
+    "label": "표본1",
+    "lint": {
+      "design": 0,
+      "byRule": {},
+      "all": 0
+    },
+    "typecheck": "통과",
+    "behavior": {
+      "pass": 13,
+      "fail": 0,
+      "unmeasured": 0,
+      "passRate": 1,
+      "failures": [],
+      "screens": 1
+    },
+    "responsive": {
+      "overflowIssues": 0,
+      "smallTargets": 0,
+      "errors": 0
+    },
+    "axe": [
+      {
+        "width": "wide",
+        "serious": 0,
+        "moderate": 0
+      },
+      {
+        "width": "laptop",
+        "serious": 0,
+        "moderate": 0
+      }
+    ],
+    "pageErrors": 0,
+    "wallSec": 656,
+    "costUsd": 0.6856030000000001,
+    "tokens": {
+      "input": 1753604,
+      "output": 16461
+    },
+    "turns": 1,
+    "subagents": {
+      "design-reviewer": 1
+    },
+    "changedFiles": [
+      "src/routes.ts",
+      "src/pages/MembersPage.tsx"
+    ]
+  }
+]
