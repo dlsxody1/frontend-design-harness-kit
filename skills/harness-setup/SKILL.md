@@ -1,6 +1,6 @@
 ---
 name: harness-setup
-description: 프론트엔드 디자인 하네스를 새 프로젝트에 깐 뒤 처음 한 번, 사용자에게 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의를 차례로 물어 harness.config.json과 규칙의 팀 합의 자리를 채운다. "하네스 설정", "하네스 설치 질문", "harness setup", 또는 설정에 setup.completed가 없을 때 쓴다. 이미 설정이 끝났으면 다시 묻지 않는다.
+description: 프론트엔드 디자인 하네스를 새 프로젝트에 깐 뒤 처음 한 번, 사용자에게 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의, 모바일 범위를 차례로 물어 harness.config.json과 규칙의 팀 합의 자리를 채우고, oxlint 설정에 하네스 린트 규칙을 합친다. "하네스 설정", "하네스 설치 질문", "harness setup", 또는 설정에 setup.completed가 없을 때 쓴다. 이미 설정이 끝났으면 다시 묻지 않는다.
 ---
 
 # 하네스 설치 질문
@@ -56,9 +56,15 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 | 6 | 머지 | 자동 리뷰와 사람 리뷰 뒤 사람이 / 자동 리뷰 뒤 작성자가 | `team.merge` |
 | 6 | 화면의 정본 | 코드 / 디자인 파일 | `team.source` |
 | 6 | 작업자가 정한 가정 | 이슈에 적고 진행 / 먼저 묻기 | `team.assumptions` |
+| 7 | 휴대폰으로 무엇을 하나 | 조회와 결재만(승인, 반려, 한 건 신청) / 조회만 / 데스크톱과 같은 일 전부 / 쓰지 않음(데스크톱 전용) | `mobile.scope`(approve, view, full, none) |
+| 7 | 모바일 구조를 언제 잡나 | 첫날 화면보다 먼저 구조 바꿈 표를 만든다 / 첫 화면을 만들 때 함께 | `mobile.when`(day1, firstScreen) |
+| 7 | 휴대폰 폭의 목록 | 한 줄이 카드 하나 / 표를 두고 가로 스크롤 | `mobile.list`(cards, table) |
+| 7 | 휴대폰의 편집 그리드 | 보기만, 편집은 넓은 화면에서 / 보기 카드와 한 건 편집 폼 | `mobile.grid`(viewOnly, form) |
 
 - 5차의 명령(개발 서버 주소, 목 모드 명령, 역할 키와 역할 목록)은 1절에서 찾은 값을 보여 주고 맞는지만 묻는다. 찾지 못했으면 기타 입력으로 받는다.
 - 제품 이름은 package.json의 이름이나 README 제목을 쓰고 묻지 않는다.
+- 7차는 1차에서 "데스크톱 1280 이상"을 골랐어도 묻는다. 막바지에 휴대폰 지원이 필요해져 화면마다 덧대는 일을 막으려는 질문이다(rules/mobile.md R1). 첫 질문 "휴대폰으로 무엇을 하나"에 "쓰지 않음"이면 나머지 7차 질문은 묻지 않는다. 쓰지 않음이 아니면 지원 폭은 휴대폰까지로 올라간다(setup-apply가 한다).
+- 5차에서 린트를 oxlint로 답하면(찾았거나 골랐으면) 린트 연결을 따로 묻지 않고 3절에서 한다(`lint.apply: true`). ESLint면 3절의 안내만 보인다.
 
 ## 3. 적는다
 
@@ -66,11 +72,20 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 2. `node design-harness/scripts/setup-apply.mjs --answers .design-review/setup-answers.json`을 돌린다. 스크립트가 할 일:
    - `harness.config.json`이 없으면 예시에서 만들고, 답을 `product`, `project.language`, `widths`, `shotWidths`, `minTouchTarget`, `tokens.file`, `design`, `dateFormat`, `commands`, `devServer`, `persona`, `team`, `hooks.language`에 적는다.
    - 규칙의 팀 합의 자리(M2 목록 나누기, W1 날짜 표기, P8 가정과 PR 상태, P9 머지, P10 화면 정본)에 `- 이 팀의 합의: ...` 줄을 적는다.
+   - 7차 답을 `mobile`에 적고, 휴대폰과 태블릿 폭에 `touch: true`를 붙이고, R1의 팀 합의 자리에 적는다.
+   - `lint.apply`이면 프로젝트의 oxlint 설정(`lint.configPath`, 기본 `.oxlintrc.json`)을 만들거나 합친다: 하네스 플러그인 경로, `settings.harness.config`, `design/*` 규칙. 처음에는 모두 `warn`으로 넣는다. 다른 플러그인과 규칙, 팀이 이미 정한 `design/*` 값은 그대로 둔다. 설정에 주석이 있어 JSON으로 읽지 못하면 고치지 않고 손으로 합치라고 알린다.
    - `setup.completed`를 남긴다. 다음에는 0절에서 멈춘다.
-3. 스크립트 출력(적은 키, 규칙에 적은 줄)을 사용자에게 요약해 보인다. 찾아서 넣은 값과 출처, 추천으로 고른 값을 구별해 적는다.
+3. **린트를 처음 돌린다.** oxlint 설정을 합쳤으면:
+   - 출력에 "oxlint가 없다"가 있으면 `npm i -D oxlint`(프로젝트의 패키지 관리자에 맞춘다)를 돌려도 되는지 사용자에게 한 번 묻고, 좋다고 하면 돌린다.
+   - `npx oxlint -c <설정> -f json`을 돌려 `design/*` 규칙마다 위반 수를 센다.
+   - 위반이 0인 규칙을 `lint.errorRules`에 넣어 setup-apply를 다시 돌린다. 그 규칙들은 `error`로 올라가 새 위반을 막는다. 위반이 있는 규칙은 `warn`으로 두고, 규칙별 위반 수를 요약에 적는다(고친 뒤 올린다).
+   - 공용 장치 파일(겹침 부품, 덮는 창 훅, 좁은 폭 훅)이 걸리면 `harness.config.json`의 `lint.<규칙>.allow`에 넣자고 알린다.
+4. 스크립트 출력(적은 키, 규칙에 적은 줄, 린트 결과)을 사용자에게 요약해 보인다. 찾아서 넣은 값과 출처, 추천으로 고른 값을 구별해 적는다.
 
 ## 4. 이어서 할 일을 알린다
 
 - 디자인 시스템이 "토큰을 뽑는다"면 다음 단계로 `design-systems:tokenize`를 부를지 묻는다(skills-map.md 3절).
+- `mobile.scope`가 `none`이 아니고 `mobile.when`이 `day1`이면, 디자인 시스템 다음 단계로 모바일 구조 바꿈 표(skills-map.md 3절 3-3: `impeccable:impeccable`의 `shape`와 `adapt`, 모바일 스킬)를 만들지 묻는다. 표를 만들면 경로를 `mobile.structureDoc`에 적는다. 비어 있는 동안 `plan-checks`는 화면 작업 앞에 이 단계를 낸다.
+- 디자인 스킬 플러그인이 설치되지 않았으면(스킬 목록에 `ui-design:responsive-design` 같은 이름이 없으면) skills-map.md 10절의 설치 명령을 보인다. 플러그인 설치는 사람이 한다.
 - `routes.list`, `selectors`, `components`가 아직 예시 값이면 첫 화면을 잴 때 맞춰야 한다고 알린다(README 3절의 8단계).
 - 팀 규칙 파일(AGENTS.md 등)과 답이 다르면 팀 규칙이 먼저다. 다른 곳을 알리고 설정은 팀 규칙대로 둔다.

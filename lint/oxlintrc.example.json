@@ -16,6 +16,7 @@
     "design/no-hardcoded-style": "error",
     "design/no-bulk-label": "warn",
     "design/no-class-combination": "error",
-    "design/no-date-field-in-popover": "warn"
+    "design/no-date-field-in-popover": "warn",
+    "design/no-raw-viewport-check": "warn"
   }
 }

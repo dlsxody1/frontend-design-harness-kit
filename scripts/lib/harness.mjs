@@ -206,3 +206,12 @@ export function widthsFrom(config, names) {
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 export const fileSafe = (s) => s.replace(/[^\p{L}\p{N}-]+/gu, '_').replace(/^_+|_+$/g, '') || 'root';
+
+// 브라우저 문맥 옵션: 폭, 언어, 터치 폭이면 터치 에뮬레이션(rules/mobile.md R9)
+export function contextOptions(config, w) {
+  return {
+    viewport: { width: w.width, height: w.height },
+    locale: config.project?.language === 'ko' ? 'ko-KR' : undefined,
+    ...(w.touch ? { hasTouch: true, isMobile: true } : {}),
+  };
+}

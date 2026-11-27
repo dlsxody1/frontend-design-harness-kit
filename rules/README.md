@@ -9,6 +9,8 @@
 | [behavior.md](behavior.md) | M | 동작: 그리드, 편집, 칸 컨트롤, 컨트롤 연결 |
 | [wording.md](wording.md) | W | 문구와 표기: 날짜, 버튼 이름 |
 | [component-contract.md](component-contract.md) | C | 공용 부품 상호작용 계약: 떠 있는 창, 덮는 창, 포커스, 키보드, 한글 입력 |
+| [mobile.md](mobile.md) | R | 모바일 구조: 범위와 구조 바꿈 표, 좁은 폭 판정, 앱 틀, 목록, 시트, 조회 줄, 폼, 터치 |
+| [mobile.md](mobile.md) | R | 모바일 구조: 범위와 구조 바꿈 표, 좁은 폭 판정, 앱 틀, 목록, 시트, 조회 줄, 폼, 터치 |
 | [workflow.md](workflow.md) | P | 작업 방식: 언어, 확인 주장, 요청 밖 변경, 전수 목록, 가정, 보고 |
 
 ## 규칙의 꼴

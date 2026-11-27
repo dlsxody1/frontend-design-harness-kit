@@ -34,11 +34,23 @@ PR 전부터 있던 위반은 "기존 위반(이 PR 밖)"으로 따로 적고 �
 | 3 | 공용 부품 명세와 뼈대: 겹침 부품, 덮는 창, 입력, 칩, 그리드, 행 단추, 글자 단추, 알림 | `design-systems:component-spec`, `design-systems:create-component` | 구현 |
 | 3-1 | 부품 상태와 전이(열림, 포커스, 비활성, 오류, 불러오는 중) | `interaction-design:map-states`, `interaction-design:state-machine` | 구현 |
 | 3-2 | 아이콘과 움직임 규칙 | `design-systems:icon-system`, `design-systems:motion-system` | 구현 |
+| 3-3 | 모바일 범위와 구조 바꿈 표(rules/mobile.md R1): 누가 어디서 휴대폰을 여는지 묻고, 데스크톱 패턴(내비, 여러 칸, 목록 표, 편집 그리드, 서랍, 창, 조회 줄, 도구 줄, 폼)마다 휴대폰 꼴을 정한다 | `impeccable:impeccable`(`shape`로 쓰임, `adapt`로 패턴별 꼴), `ui-design:responsive-design`, `interaction-design:navigation-patterns`, `ui-design:platform-conventions`, `interaction-design:fitts-law`, `interaction-design:gesture-patterns` | 구현 |
+| 3-4 | 모바일 공용 장치: 좁은 폭 훅 하나(R2), 아래 탭 줄, 아래 시트와 전체 화면 시트(뒤로 가기 닫힘), 목록 카드 | `design-systems:component-spec`, `design-systems:create-component`, `interaction-design:map-states` | 구현 |
 | 4 | 패턴: 조회 줄, 도구 줄, 목록과 상세, 신청과 승인, 빈 상태 | `design-systems:pattern-library` | 구현 |
 | 4-1 | 부품과 패턴 문서 틀, 바꾸는 절차, 다국어 | `design-systems:documentation-template`, `design-systems:design-system-governance`, `design-systems:localization-design` | 구현 |
 | 5 | 시스템 점검: 일관성, 빠진 것, 접근성 | `design-systems:audit-system` | 평가 |
 
 5번은 만든 사람이 아닌 평가자가 돌린다. 첫날 산출물에 `rules/component-contract.md`의 C1 표와 공용 장치(겹침 부품, 덮는 창 닫힘 훅, 입력 공용 훅)를 넣는다.
+
+3-3은 설치 질문에서 모바일 범위를 `none`(데스크톱 전용)으로 답했어도 건너뛰지 않는다. 그때는 "데스크톱 전용, 이유"를 구조 바꿈 표 자리에 적고 끝낸다. 범위가 있으면 3-3의 표를 화면보다 먼저 만들고 경로를 설정 `mobile.structureDoc`에 적는다. 화면을 다 만든 뒤 휴대폰을 덧대면 화면마다 따로 고치게 된다(rules/mobile.md R1의 "왜").
+
+### 3-3을 돌리는 순서
+
+1. `impeccable:impeccable` `shape`: 휴대폰으로 이 제품을 여는 사람, 장소, 하러 온 일(예: 이동 중 결재, 출근 기록, 조회만)을 묻는다. 답이 `mobile.scope`(none, view, approve, full)가 된다.
+2. `impeccable:impeccable` `adapt`: 데스크톱 패턴 목록을 놓고 패턴마다 휴대폰 꼴을 정한다. 기본값은 rules/mobile.md R3~R6의 표다. 다르게 정한 것과 휴대폰에서 뺀 동작은 이유를 적는다.
+3. `interaction-design:navigation-patterns`로 아래 탭 줄에 둘 3~5개를 역할별로 고른다. `interaction-design:fitts-law`로 주 동작 자리(엄지 영역, 아래 고정 줄)를 정한다.
+4. `ui-design:platform-conventions`로 뒤로 가기, 시트, 안전 영역, 입력 확대를 iOS Safari와 Android Chrome 기준으로 대조한다.
+5. 결과를 구조 바꿈 표(패턴, 데스크톱, 휴대폰, 뺀 동작, 이유)로 프로젝트 문서에 적는다. 첫 화면 하나를 그 표대로 만들어 휴대폰 폭 캡처로 본 뒤 표를 고친다.
 
 ## 4. 구현 (화면과 부품을 만들 때 짚는다)
 
@@ -54,6 +66,8 @@ PR 전부터 있던 위반은 "기존 위반(이 PR 밖)"으로 따로 적고 �
 | 색 | `ui-design:color-system` | 상태 색, 위험 동작(L10) |
 | 차트 | `ui-design:data-visualization` | 현황 화면의 그래프 |
 | 플랫폼 관례 | `ui-design:platform-conventions` | 브라우저와 운영체제 단축키, 모바일 화면 |
+| 모바일 구조 | `impeccable:impeccable`(`adapt`), `ui-design:responsive-design` | 구조 바꿈 표에 없는 패턴을 만들 때. 표에 먼저 더하고 만든다(R1) |
+| 터치 | `interaction-design:fitts-law`, `interaction-design:gesture-patterns` | 누를 자리, 아래 고정 줄, 밀기와 길게 누르기(R8) |
 | 흐름과 상호작용 | `interaction-design:design-interaction` | 새 흐름 |
 | 상태 | `interaction-design:map-states`, `interaction-design:state-machine` | 상태가 여럿인 부품 |
 | 작은 상호작용 | `interaction-design:micro-interaction-spec`, `interaction-design:feedback-patterns` | 저장, 복사, 토스트 |
@@ -80,6 +94,7 @@ PR 전부터 있던 위반은 "기존 위반(이 PR 밖)"으로 따로 적고 �
 | 2 | 기계가 만든 티 | `impeccable:impeccable` | 모든 화면 PR |
 | 3 | 접근성 | `design-systems:accessibility-audit` | 모든 화면 PR(axe.json 근거) |
 | 4 | 반응형과 잘림 | `ui-design:responsive-audit` | 배치를 건드린 PR |
+| 4-1 | 모바일 구조와 플랫폼 관례 | `ui-design:platform-audit` | `mobile.scope`가 `none`이 아니고 화면을 건드린 PR. 휴대폰 폭 캡처와 구조 바꿈 표를 근거로 R3~R8을 본다 |
 | 5 | 빠진 상태 | `interaction-design:map-states` | 상태가 여럿인 새 부품 |
 | 6 | 되풀이 실수 | 점검표(스킬 아님) | diff가 닿은 항목 |
 
@@ -116,6 +131,10 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 | 폭마다 측정 | `scripts/responsive-audit.mjs`(문서 넘침, 잘린 글, 짧은 값 줄바꿈, 카드 어긋남, 작은 누를 자리) | 셀프 점검 |
 | 판정 | `ui-design:responsive-audit`(측정 결과를 근거로) | 평가 |
 | 고치기 | `ui-design:responsive-design`, `ui-design:layout-grid` | 구현 |
+| 휴대폰 구조를 새로 잡거나 바꾸기 | `impeccable:impeccable`(`shape`, `adapt`), 3절 3-3 | 구현 |
+| 휴대폰 구조 판정 | `ui-design:platform-audit`(4-1 칸) | 평가 |
+
+휴대폰 폭은 터치 에뮬레이션으로 잰다(설정 `widths`의 `touch: true`, R9). 폭만 줄이는 것은 구조를 만들지 않는다. 휴대폰에서 구조가 바뀌어야 하는 곳(내비, 표, 서랍, 조회 줄)은 측정이 아니라 3-3의 표가 정한다.
 
 ## 9. 사용자 시험 계획 (선택)
 
@@ -151,8 +170,8 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 | design-systems | design-token | 첫날 1-1 | 구현 |
 | design-systems | naming-convention | 첫날 1-1 | 구현 |
 | design-systems | theming-system | 첫날 2 | 구현 |
-| design-systems | component-spec | 첫날 3 | 구현 |
-| design-systems | create-component | 첫날 3 | 구현 |
+| design-systems | component-spec | 첫날 3, 3-4 | 구현 |
+| design-systems | create-component | 첫날 3, 3-4 | 구현 |
 | design-systems | icon-system | 첫날 3-2 | 구현 |
 | design-systems | motion-system | 첫날 3-2 | 구현 |
 | design-systems | pattern-library | 첫날 4 | 구현 |
@@ -168,10 +187,11 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 | ui-design | typography-scale | 첫날 1-3, 구현 | 구현 |
 | ui-design | spacing-system | 첫날 1-3, 구현 | 구현 |
 | ui-design | layout-grid | 첫날 1-3, 구현, 반응형 | 구현 |
-| ui-design | responsive-design | 구현, 반응형 | 구현 |
+| ui-design | responsive-design | 첫날 3-3, 구현, 반응형 | 구현 |
 | ui-design | responsive-audit | 디자인 평가 4, 반응형 | 평가 |
 | ui-design | visual-hierarchy | 구현 | 구현 |
-| ui-design | platform-conventions | 구현 | 구현 |
+| ui-design | platform-conventions | 첫날 3-3, 구현 | 구현 |
+| ui-design | platform-audit | 디자인 평가 4-1 | 평가 |
 | ui-design | readable-measure | 구현 | 구현 |
 | ui-design | data-visualization | 구현 | 구현 |
 | interaction-design | design-interaction | 구현 | 구현 |
@@ -184,7 +204,9 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 | interaction-design | error-flow | 구현 | 구현 |
 | interaction-design | form-design | 구현 | 구현 |
 | interaction-design | design-form | 구현 | 구현 |
-| interaction-design | navigation-patterns | 구현 | 구현 |
+| interaction-design | navigation-patterns | 첫날 3-3, 구현 | 구현 |
+| interaction-design | fitts-law | 첫날 3-3, 구현 | 구현 |
+| interaction-design | gesture-patterns | 첫날 3-3, 구현 | 구현 |
 | interaction-design | search-ux | 구현 | 구현 |
 | visual-critique | critique-screen | 디자인 평가 1 | 평가 |
 | visual-critique | critique-ux | UX 평가 | 평가 |
@@ -199,6 +221,6 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 | prototyping-testing | evaluate | UX 평가 | 평가 |
 | prototyping-testing | test-plan | 사용자 시험 계획 | 평가 준비 |
 | prototyping-testing | accessibility-test-plan | 사용자 시험 계획 | 평가 준비 |
-| impeccable | impeccable | 구현(다듬기), 디자인 평가 2(티만) | 구현과 평가(다른 사람이, 다른 칸) |
+| impeccable | impeccable | 첫날 3-3(`shape`, `adapt`), 구현(다듬기, `adapt`), 디자인 평가 2(티만) | 구현과 평가(다른 사람이, 다른 칸) |
 
 "구현과 평가(다른 사람이)"인 스킬은 구현자가 만들 때 짚고, 평가 칸은 평가자가 따로 부른다. 같은 사람이 두 역할을 하지 않는다.

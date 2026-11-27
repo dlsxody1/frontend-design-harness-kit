@@ -241,6 +241,14 @@
       ]
     }
   },
+  "mobile": {
+    "$comment": "harness-setup이 채운다. scope: none(데스크톱 전용), view(조회만), approve(조회와 결재), full(전부). structureDoc: 패턴별 구조 바꿈 표 문서 경로(rules/mobile.md R1). widths에서 휴대폰과 태블릿 폭에는 touch: true를 붙인다(R9).",
+    "scope": "",
+    "when": "",
+    "list": "",
+    "grid": "",
+    "structureDoc": ""
+  },
   "design": {
     "$comment": "harness-setup이 채운다. 부품 형태와 화면 경향.",
     "table": "",

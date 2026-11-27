@@ -16,6 +16,11 @@
 //   mock: { kind: 'msw' | 'mode' | 'none', baseUrl, startCommand }
 //   persona: { method: 'localStorage' | 'query' | 'cookie' | 'none', key, roles: [] }
 //   team: { prState: 'ready' | 'draft', merge: 'afterReview' | 'author', source: 'code' | 'design', assumptions: 'issue' | 'ask' }
+//   mobile: { scope: 'none' | 'view' | 'approve' | 'full', when: 'day1' | 'firstScreen', list: 'cards' | 'table', grid: 'form' | 'viewOnly', structureDoc }
+//     scope가 none이 아니면 지원 폭은 휴대폰(375)까지로 올린다. 휴대폰과 태블릿 폭에는 touch: true를 붙인다(rules/mobile.md R9).
+//   lint: { apply: true, configPath: '.oxlintrc.json', level: 'warn' | 'error', errorRules: ['no-dashed-border', ...] }
+//     oxlint 설정 파일을 만들거나 하네스 플러그인, settings, design/* 규칙을 합친다. 이미 있는 다른 규칙과 플러그인은 그대로 둔다.
+//     처음에는 level(기본 warn)로 넣고, 첫 실행에서 위반이 0인 규칙을 errorRules로 주어 다시 돌리면 error로 올린다.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,16 +62,19 @@ if (a.language && a.language !== 'ko') set('lint.no-relative-date.relativeWords'
 
 const WIDTHS = {
   desktop: [['full', 1920, 1080], ['wide', 1440, 900], ['laptop', 1280, 800]],
-  tablet: [['full', 1920, 1080], ['wide', 1440, 900], ['laptop', 1280, 800], ['tablet', 768, 1024]],
-  mobile: [['wide', 1440, 900], ['laptop', 1280, 800], ['tablet', 768, 1024], ['phone', 375, 812]],
+  tablet: [['full', 1920, 1080], ['wide', 1440, 900], ['laptop', 1280, 800], ['tablet', 768, 1024, true]],
+  mobile: [['wide', 1440, 900], ['laptop', 1280, 800], ['tablet', 768, 1024, true], ['phone', 375, 812, true]],
 };
-if (a.support) {
+// 휴대폰으로 무엇이든 하면 휴대폰 폭을 잰다. 지원 폭 답이 데스크톱이어도 올린다
+const mobileScope = a.mobile?.scope;
+const support = mobileScope && mobileScope !== 'none' ? 'mobile' : a.support;
+if (support) {
   const panel = (config.widths ?? []).find((w) => w.sidePanel);
-  const widths = WIDTHS[a.support].map(([name, width, height]) => ({ name, width, height, sidePanel: false }));
+  const widths = WIDTHS[support].map(([name, width, height, touch]) => ({ name, width, height, sidePanel: false, ...(touch ? { touch: true } : {}) }));
   if (panel) widths.splice(2, 0, panel);
   set('widths', widths);
-  set('shotWidths', a.support === 'mobile' ? ['wide', 'phone'] : ['wide', ...(panel ? [panel.name] : [])]);
-  set('minTouchTarget', a.support === 'desktop' ? 24 : 44);
+  set('shotWidths', support === 'mobile' ? ['wide', 'phone'] : ['wide', ...(panel ? [panel.name] : [])]);
+  set('minTouchTarget', support === 'desktop' ? 24 : 44);
 }
 if (a.designSystem?.tokensFile) set('tokens.file', a.designSystem.tokensFile);
 const DESIGN = {
@@ -78,7 +86,19 @@ const DESIGN = {
   icons: { meaningful: '뜻을 더하는 아이콘만, 아이콘에는 글자를 함께', iconOnlyOk: '자리가 좁은 도구 줄은 아이콘만 단추 허용(이름표 필수)', none: '아이콘을 쓰지 않는다' },
 };
 for (const key of Object.keys(DESIGN)) if (a[key]) set(`design.${key}`, DESIGN[key][a[key]]);
-if (a.support) set('design.mobile', { desktop: '데스크톱 전용(1280 이상)', tablet: '데스크톱과 태블릿(768 이상)', mobile: '휴대폰(375)까지' }[a.support]);
+if (support) set('design.mobile', { desktop: '데스크톱 전용(1280 이상)', tablet: '데스크톱과 태블릿(768 이상)', mobile: '휴대폰(375)까지' }[support]);
+const MOBILE = {
+  scope: { none: '휴대폰에서 쓰지 않는다(데스크톱 전용)', view: '휴대폰에서는 조회만 한다', approve: '휴대폰에서는 조회와 결재(승인, 반려, 한 건 신청)만 한다', full: '휴대폰에서도 데스크톱과 같은 일을 한다' },
+  when: { day1: '구조 바꿈 표를 첫날(skills-map.md 3절 3-3) 화면보다 먼저 만든다', firstScreen: '구조 바꿈 표를 첫 화면을 만들 때 함께 만든다' },
+  list: { cards: '휴대폰 폭의 목록은 한 줄이 카드 하나', table: '휴대폰 폭에서도 표를 두고 가로 스크롤한다(예외 이유를 구조 바꿈 표에 적는다)' },
+  grid: { form: '편집 그리드는 휴대폰에서 보기 카드와 한 건 편집 폼', viewOnly: '편집 그리드는 휴대폰에서 보기만 하고 편집은 넓은 화면에서' },
+};
+if (a.mobile) {
+  const m = { ...(config.mobile ?? {}) };
+  for (const key of Object.keys(MOBILE)) if (a.mobile[key]) m[key] = a.mobile[key];
+  if (a.mobile.structureDoc) m.structureDoc = a.mobile.structureDoc;
+  set('mobile', m);
+}
 if (a.designSystem?.mode) set('design.system', { existing: '기존 디자인 시스템을 쓴다', tokenize: '기존 화면과 스타일시트에서 토큰을 뽑아 만든다(design-systems:tokenize)', default: '하네스 기본 토큰 이름으로 시작한다' }[a.designSystem.mode]);
 
 const DATE = {
@@ -114,6 +134,7 @@ if (a.table || a.paging) notes['behavior.md:M2'] = [a.table && DESIGN.table[a.ta
 if (a.dateFormat) notes['wording.md:W1'] = `날짜는 ${config.dateFormat.display}, 시각을 붙이면 ${config.dateFormat.displayWithTime}${a.relativeDates === 'allowed' ? '. 상대 표기를 허용한다' : '. 상대 표기를 쓰지 않는다'}`;
 if (a.team?.assumptions || a.team?.prState) notes['workflow.md:P8'] = [a.team.assumptions && (a.team.assumptions === 'issue' ? '가정은 이슈 본문에 기본값과 결정자를 적고 진행한다' : '가정은 진행 전에 결정자에게 먼저 묻는다'), a.team.prState && (a.team.prState === 'ready' ? 'PR은 Ready로 연다' : 'PR은 초안으로 연다')].filter(Boolean).join('. ');
 if (a.team?.merge) notes['workflow.md:P9'] = a.team.merge === 'afterReview' ? '머지는 자동 리뷰와 사람 리뷰가 끝난 뒤 사람이 한다' : '머지는 자동 리뷰가 끝난 뒤 작성자가 한다';
+if (a.mobile) notes['mobile.md:R1'] = Object.keys(MOBILE).filter((k) => a.mobile[k]).map((k) => MOBILE[k][a.mobile[k]]).join('. ');
 if (a.team?.source) notes['workflow.md:P10'] = a.team.source === 'code' ? '코드가 화면의 정본이다. 디자인 파일은 대표 화면만 코드에 맞춘다' : '디자인 파일이 화면의 정본이다. 코드는 디자인 파일에 맞춘다';
 
 const rulesWritten = [];
@@ -138,9 +159,55 @@ for (const [where, text] of Object.entries(notes)) {
   rulesWritten.push(`${id}: ${text}`);
 }
 
+// ---------- 린트 설정(oxlint) ----------
+// 하네스 플러그인, settings, design/* 규칙을 프로젝트 oxlint 설정에 합친다. 다른 플러그인과 규칙은 건드리지 않는다.
+const lintReport = [];
+const toPosix = (p) => p.replaceAll('\\', '/');
+if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
+  const rcPath = resolve(a.lint.configPath ?? '.oxlintrc.json');
+  const example = JSON.parse(readFileSync(join(harnessRoot, 'lint/oxlintrc.example.json'), 'utf8'));
+  let rc = null;
+  if (existsSync(rcPath)) {
+    try {
+      rc = JSON.parse(readFileSync(rcPath, 'utf8'));
+    } catch {
+      lintReport.push(`${rcPath}을 JSON으로 읽지 못해(주석이 있을 수 있다) 고치지 않았다. lint/oxlintrc.example.json의 jsPlugins, settings, rules를 손으로 합친다.`);
+    }
+  } else rc = { $schema: './node_modules/oxlint/configuration_schema.json', plugins: example.plugins, rules: {} };
+  if (rc) {
+    const rcDir = dirname(rcPath);
+    const pluginRel = toPosix(relative(rcDir, join(harnessRoot, 'lint/design-harness-plugin.js')));
+    const plugin = pluginRel.startsWith('.') ? pluginRel : `./${pluginRel}`;
+    rc.jsPlugins = [...new Set([...(rc.jsPlugins ?? []).filter((p) => !p.endsWith('design-harness-plugin.js')), plugin])];
+    rc.settings = { ...rc.settings, harness: { ...rc.settings?.harness, config: toPosix(relative(rcDir, configPath)) } };
+    rc.rules = { ...rc.rules };
+    const level = a.lint.level ?? 'warn';
+    const errorRules = new Set(a.lint.errorRules ?? []);
+    for (const [name, exampleLevel] of Object.entries(example.rules)) {
+      if (!name.startsWith('design/')) continue;
+      const short = name.slice('design/'.length);
+      if (errorRules.has(short)) rc.rules[name] = 'error';
+      else if (rc.rules[name] === undefined) rc.rules[name] = exampleLevel === 'warn' ? 'warn' : level;
+    }
+    if (!values['dry-run']) writeFileSync(rcPath, `${JSON.stringify(rc, null, 2)}\n`);
+    const designRules = Object.entries(rc.rules).filter(([n]) => n.startsWith('design/'));
+    lintReport.push(`${toPosix(relative(process.cwd(), rcPath)) || rcPath}: 플러그인 ${plugin}, design 규칙 ${designRules.length}개(error ${designRules.filter(([, v]) => v === 'error').length}, warn ${designRules.filter(([, v]) => v === 'warn').length})`);
+    set('commands.lint', a.tools?.lintCommand ?? `npx oxlint -c ${toPosix(relative(process.cwd(), rcPath)) || '.oxlintrc.json'}`);
+    // oxlint가 의존성에 없으면 알린다(설치는 하지 않는다)
+    const pkgPath = join(rcDir, 'package.json');
+    if (existsSync(pkgPath)) {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+      if (!pkg.devDependencies?.oxlint && !pkg.dependencies?.oxlint) lintReport.push(`${toPosix(relative(process.cwd(), pkgPath))}에 oxlint가 없다. 개발 의존성으로 더해야 린트가 돈다(예: npm i -D oxlint).`);
+    } else lintReport.push(`${toPosix(relative(process.cwd(), rcDir)) || '.'}에 package.json이 없다. oxlint를 어디서 돌릴지 확인한다.`);
+  }
+} else if (a.lint?.apply && a.tools?.lint === 'eslint') {
+  lintReport.push('ESLint: eslint.config에 `import design from "./design-harness/lint/design-harness-plugin.js"`와 `plugins: { design }`, lint/oxlintrc.example.json의 design/* 규칙을 손으로 넣는다(하네스는 oxlint로만 시험했다).');
+}
+
 config.setup = { completed: today, by: 'harness-setup', answered: Object.keys(a) };
 if (!values['dry-run']) writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
 console.log(`설정: ${relative(process.cwd(), configPath) || configPath}${values['dry-run'] ? ' (dry-run, 쓰지 않음)' : ''}`);
 console.log(`적은 키: ${[...new Set(written.map((w) => w.split('.')[0]))].join(', ') || '없음'}`);
 console.log(`규칙에 적은 팀 합의: ${rulesWritten.length ? `\n  ${rulesWritten.join('\n  ')}` : '없음'}`);
+if (lintReport.length) console.log(`린트:\n  ${lintReport.join('\n  ')}`);
 console.log(`setup.completed = ${today}. 다음부터 harness-setup은 다시 묻지 않는다(다시 하려면 이 키를 지우거나 "다시 설정"을 요청한다).`);
