@@ -22,7 +22,7 @@ import { parseArgs } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { workingStateKey } from './lib/changes.mjs';
-import { applyPersona, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, stopServers, urlFor, widthsFrom } from './lib/harness.mjs';
+import { applyPersona, contextOptions, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, stopServers, urlFor, widthsFrom } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -78,7 +78,7 @@ try {
         console.log(`${hit.shot.file}  캐시(${hit.dir}): 같은 작업 상태라 다시 찍지 않음`);
         continue;
       }
-      const context = await browser.newContext({ viewport: { width: w.width, height: w.height }, locale: config.project?.language === 'ko' ? 'ko-KR' : undefined });
+      const context = await browser.newContext(contextOptions(config, w));
       await applyPersona(config, context, role);
       const page = await context.newPage();
       const errors = [];

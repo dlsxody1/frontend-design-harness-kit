@@ -9,7 +9,7 @@
 | 실패 유형 | 하네스의 장치 |
 | --- | --- |
 | 예시를 목록으로 읽음: 규칙의 예시만 고치고 같은 종류를 빠뜨린다 | 같은 종류 전수 목록 단계(rules/workflow.md P4), PR 양식의 전수 목록 칸, 리뷰어의 [전수 누락] |
-| 금지 규칙만 있고 전수 확인이 없음: 새 곳만 지키고 옛 곳이 남는다 | 린트 `design/*` 11개, 공용 부품 계약(rules/component-contract.md) |
+| 금지 규칙만 있고 전수 확인이 없음: 새 곳만 지키고 옛 곳이 남는다 | 린트 `design/*` 12개, 공용 부품 계약(rules/component-contract.md) |
 | 요청 밖 변경: 동작 수정에 모양 변경을 끼워 넣는다 | 보고와 PR의 요청 밖 변경 칸, 리뷰어의 [요청 밖] |
 | 확인 범위와 주장 범위가 다름: 하지 않은 점검을 했다고 쓴다 | 훅 `stop-claims`, "실제 환경에서 확인하지 못한 것" 칸 |
 | 실제 조건에서 보지 않음: 한 폭, 마우스만, 포커스 없이 본다 | `design-shots`, `responsive-audit`, `behavior-audit` |
@@ -17,6 +17,7 @@
 | 긴 세션에서 언어와 지시가 흐름 | 훅 `prompt-language`(쓰기 전), `stop-language`(쓴 뒤), 이어받을 때 지시 재대조(P6) |
 | 작은 변경에도 모든 점검을 돌려 토큰이 샌다 | `scripts/plan-checks.mjs`(바뀐 범위로 점검 고르기), 결과 캐시, docs/token-budget.md |
 | 여러 작업자가 나눠 하면 결과를 한눈에 볼 수 없다 | 조정자 `agents/coordinator.md`, `scripts/final-report.mjs`(마지막 확인 페이지) |
+| 폭만 재고 구조를 정하지 않음: 넓은 화면만 만들다 막바지에 휴대폰을 화면마다 덧댄다 | 모바일 구조 규칙(rules/mobile.md), 첫날 구조 바꿈 표(skills-map.md 3-3, impeccable `shape`와 `adapt`), 설치 질문 7차, 터치 폭 측정, 린트 `design/no-raw-viewport-check` |
 | 규칙과 장치의 어긋남: 규칙이 바뀌어도 정의와 점검표가 옛 판 | 규칙 정본 한 곳(`rules/`), 바꿀 때 옮겨 적은 곳 함께 고치기(P14) |
 
 ## 2. 구성
@@ -24,7 +25,7 @@
 ```
 rules/                    규칙 정본. 규칙 / 왜 / 확인 방법 / 기계로 막는 법 / 근거 강도
   layout.md (L)  appearance.md (S)  behavior.md (M)  wording.md (W)
-  component-contract.md (C)  workflow.md (P)
+  component-contract.md (C)  mobile.md (R)  workflow.md (P)
 checklist/ui-checklist.md 화면 점검표 틀(M 동작, L 배치, S 모양, W 문구)
 skills-map.md             단계별 디자인 스킬과 평가 칸 나누기, 설치 방법
 agents/                   Claude Code 에이전트 정의: coordinator, implementer, ui-implementer, code-reviewer, design-reviewer, researcher, test-runner
@@ -54,6 +55,7 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
 | `design/no-bulk-label` | 버튼 글자의 "일괄" | W2 |
 | `design/no-class-combination` | 설정한 클래스 조합(예: 링크 색과 회색 hover 면) | S7 |
 | `design/no-date-field-in-popover` | 떠 있는 창 부품 안의 날짜 칸 부품 | M8 |
+| `design/no-raw-viewport-check` | 공용 좁은 폭 훅 밖에서 폭이 든 `matchMedia`, `innerWidth`, `outerWidth`로 창 폭을 직접 잼 | R2 |
 
 - 규칙마다 `files`(적용 파일), `exclude`(기본: 시험과 story), `allow`(공용 장치 파일 같은 예외)를 받는다. 끄려면 oxlintrc에서 `"off"`나 설정의 `lint.<규칙>.enabled: false`.
 - 옵션은 규칙 기본값, `harness.config.json`의 `lint.<규칙>`, oxlintrc 규칙 옵션 순으로 덮는다.
@@ -69,10 +71,10 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
 | --- | --- | --- |
 | `scripts/design-shots.mjs` | 화면과 story를 정한 폭으로 찍고 axe 접근성 검사, 잘림과 넘침, 짧은 값 줄바꿈을 잰다 | png, `*.axe.json`, `*.overflow.json`, `manifest.json` |
 | `scripts/behavior-audit.mjs` | 떠 있는 창(바깥, body Esc, 창 안 Esc, 포커스 복귀, [초기화], 테두리 색), 기간 달력 같은 날 두 번, 덮는 창(어두운 바깥, Esc, 포커스 복귀), 검색 칸 Esc를 실제 마우스 좌표 클릭과 키보드로 잰다 | `behavior.json`, `behavior.md` |
-| `scripts/responsive-audit.mjs` | 설정 폭마다 문서 넘침, 잘린 글, 스크롤 안 말줄임, 짧은 값 줄바꿈, 같은 줄 카드 높이, 작은 누를 자리(기본 44px)를 잰다 | `responsive.json`, `responsive.md` |
-| `scripts/plan-checks.mjs` | git diff(또는 `--files`)로 바뀐 범위의 수준(문구만, 화면, 공용 부품, 업무 규칙, 전체)을 정하고 돌릴 점검, 맡길 작업자, 브리프에 넣을 규칙 번호를 낸다 | 콘솔, `--json` |
+| `scripts/responsive-audit.mjs` | 설정 폭마다 문서 넘침, 잘린 글, 스크롤 안 말줄임, 짧은 값 줄바꿈, 같은 줄 카드 높이, 작은 누를 자리(기본 44px)를 잰다. `touch: true`인 폭은 터치 에뮬레이션으로 열고 가로로 넘치는 표(R4)와 16px 미만 입력 칸(R7)도 잰다 | `responsive.json`, `responsive.md` |
+| `scripts/plan-checks.mjs` | git diff(또는 `--files`)로 바뀐 범위의 수준(문구만, 화면, 공용 부품, 업무 규칙, 전체)을 정하고 돌릴 점검, 맡길 작업자, 브리프에 넣을 규칙 번호를 낸다. 휴대폰에서 쓰는 제품인데 구조 바꿈 표가 없으면 그것부터 낸다 | 콘솔, `--json` |
 | `scripts/final-report.mjs` | 바뀐 파일, 화면별 전후 캡처, 점검 요약, 조정자 메모를 모아 마지막 확인 페이지를 만든다 | `final-report.html`, `.json` |
-| `scripts/setup-apply.mjs` | 설치 질문의 답을 설정과 규칙의 팀 합의 자리에 적는다 | `harness.config.json`, `rules/` |
+| `scripts/setup-apply.mjs` | 설치 질문의 답을 설정과 규칙의 팀 합의 자리에 적고, oxlint 설정에 하네스 플러그인과 `design/*` 규칙을 합친다 | `harness.config.json`, `rules/` |
 | `scripts/check-syntax.mjs` | 하네스의 js를 `node --check`로 문법 검사 | 콘솔 |
 
 - 안전: 점검 스크립트는 이름이 `safety.neverClick`(저장, 승인, 삭제 등)이나 `safety.skipDownloads`에 걸린 단추를 누르지 않는다. 창을 여는 단추 후보는 `safety.dialogOpeners`에 걸린 것만 누른다. 목 서버에서 돌린다. 실제 데이터가 있는 서버에는 돌리지 않는다.
@@ -98,8 +100,8 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
 
 1. **하네스 복사(5분).** 이 저장소를 `<프로젝트>/design-harness/`로 복사한다(`git subtree`나 파일 복사). `node_modules`는 복사하지 않는다.
 2. **의존성(5분).** 프로젝트의 프론트 `package.json`에 개발 의존성을 더한다: `@playwright/test`, `@axe-core/playwright`, `oxlint`. 이미 있으면 그 판을 쓴다. 브라우저가 없으면 `npx playwright install chromium`.
-3. **설정(15분).** Claude Code에서 `harness-setup` 스킬을 부른다("하네스 설정"). 스킬이 프로젝트에서 찾을 수 있는 것을 먼저 찾고, 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의를 몇 개씩 묻는다. 답은 `scripts/setup-apply.mjs`가 `<프로젝트>/harness.config.json`과 규칙의 팀 합의 자리에 적고, `setup.completed`를 남겨 다음부터 다시 묻지 않는다. 스킬을 쓰지 않으면 `design-harness/harness.config.example.json`을 복사해 4절의 값을 손으로 고친다. 처음에는 `devServer`, `persona`, `routes.list` 세 개, `selectors.main`만 맞춰도 스크립트가 돈다. (5단계의 스킬 복사를 먼저 한다.)
-4. **린트(10분).** 프로젝트의 `.oxlintrc.json`에 `design-harness/lint/oxlintrc.example.json`의 `jsPlugins`, `settings`, `rules`를 합친다. `npx oxlint`를 돌려 처음 나온 위반 수를 기록한다. 기존 위반이 많으면 규칙을 `"warn"`으로 시작하고, 고친 뒤 `"error"`로 올린다. 공용 장치 파일(겹침 부품, 덮는 창 훅, 모달)은 `lint.<규칙>.allow`에 넣는다.
+3. **설정(15분).** Claude Code에서 `harness-setup` 스킬을 부른다("하네스 설정"). 스킬이 프로젝트에서 찾을 수 있는 것을 먼저 찾고, 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의, 모바일 범위를 몇 개씩 묻는다. 린트가 oxlint면 4단계의 설정 합치기와 첫 실행도 스킬이 한다. 답은 `scripts/setup-apply.mjs`가 `<프로젝트>/harness.config.json`과 규칙의 팀 합의 자리에 적고, `setup.completed`를 남겨 다음부터 다시 묻지 않는다. 스킬을 쓰지 않으면 `design-harness/harness.config.example.json`을 복사해 4절의 값을 손으로 고친다. 처음에는 `devServer`, `persona`, `routes.list` 세 개, `selectors.main`만 맞춰도 스크립트가 돈다. (5단계의 스킬 복사를 먼저 한다.)
+4. **린트(10분).** 3단계의 설치 질문을 썼으면 스킬이 이 단계를 했다. 출력의 규칙별 위반 수와 `error`로 올린 규칙만 확인한다. 손으로 할 때는 프로젝트의 `.oxlintrc.json`에 `design-harness/lint/oxlintrc.example.json`의 `jsPlugins`, `settings`, `rules`를 합친다. `npx oxlint`를 돌려 처음 나온 위반 수를 기록한다. 기존 위반이 많으면 규칙을 `"warn"`으로 시작하고, 고친 뒤 `"error"`로 올린다. 공용 장치 파일(겹침 부품, 덮는 창 훅, 모달)은 `lint.<규칙>.allow`에 넣는다.
 5. **에이전트, 훅, 스킬(10분).** `design-harness/agents/*.md`를 `<프로젝트>/.claude/agents/`로, `design-harness/skills/harness-setup/`을 `<프로젝트>/.claude/skills/harness-setup/`으로 복사한다. `design-harness/templates/CLAUDE.harness.md`를 프로젝트 `CLAUDE.md`(또는 AGENTS.md)에 붙인다. `design-harness/hooks/settings.example.json`의 `hooks`를 `<프로젝트>/.claude/settings.json`에 합친다. 훅 시험: `cd design-harness && npm install && npm test`.
 6. **스킬(5분).** [skills-map.md](skills-map.md) 10절대로 디자인 스킬 플러그인을 설치한다.
 7. **점검표와 규칙(5분).** `design-harness/checklist/ui-checklist.md`를 프로젝트 문서 자리로 복사하고, 설정 `project.checklist`를 그 경로로 바꾼다. 팀 규칙과 어긋나는 하네스 규칙(팀 합의의 예로 적은 것: M2, L9, S8, W1의 표기, P8, P9, P10)을 팀 합의로 바꾼다.
@@ -110,7 +112,7 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
    node design-harness/scripts/responsive-audit.mjs --route '^/$'
    ```
    Git Bash에서는 `/`로 시작하는 인자가 Windows 경로로 바뀐다. `MSYS_NO_PATHCONV=1`을 앞에 붙이고, 그때는 스크립트 경로도 `C:/...` 꼴로 준다. PowerShell에서는 그대로 돈다.
-9. **첫 주(화면보다 먼저).** [skills-map.md](skills-map.md) 3절의 순서(토큰 뽑기, 테마, 부품 명세, 패턴, 시스템 점검)로 디자인 시스템과 공용 장치(rules/component-contract.md C1 표)를 만든다. 설정의 `components`, `tokens`, `selectors`를 실제 부품에 맞춘다.
+9. **첫 주(화면보다 먼저).** [skills-map.md](skills-map.md) 3절의 순서(토큰 뽑기, 테마, 부품 명세, 모바일 구조 바꿈 표, 패턴, 시스템 점검)로 디자인 시스템과 공용 장치(rules/component-contract.md C1 표, 좁은 폭 훅, 시트, 아래 탭 줄)를 만든다. 휴대폰에서 쓰는 제품이면 구조 바꿈 표(3-3)를 화면보다 먼저 만든다. 설정의 `components`, `tokens`, `selectors`를 실제 부품에 맞춘다.
 
 ## 4. 고객사마다 바꿀 곳 (`harness.config.json` 한 파일)
 
@@ -127,7 +129,8 @@ harness.config.example.json  고객사마다 바꿀 값(한 파일)
 | `sidePanel` | 보조 패널을 여닫는 단추 이름 | 스크립트 |
 | `components` | 공용 부품 이름과 파일(겹침 부품, 덮는 창 훅, 모달, 칩, 그리드, 표, 날짜 칸) | 문서, 린트 allow를 정할 때 |
 | `tokens` | 토큰 파일, 입력 기본 테두리 색, 열림과 포커스 테두리 색(계산된 rgb) | behavior-audit |
-| `widths`, `shotWidths` | 확인할 폭 목록(이름, 폭, 높이, 보조 패널 열림), 찍을 폭 | 스크립트 |
+| `widths`, `shotWidths` | 확인할 폭 목록(이름, 폭, 높이, 보조 패널 열림, 터치 에뮬레이션 `touch`), 찍을 폭 | 스크립트 |
+| `mobile` | 휴대폰에서 하는 일(`scope`), 구조를 잡는 때(`when`), 목록과 편집 그리드의 휴대폰 꼴(`list`, `grid`), 구조 바꿈 표 경로(`structureDoc`) | plan-checks, 에이전트 |
 | `minTouchTarget` | 작은 누를 자리 기준 px | responsive-audit |
 | `dateFormat` | 날짜 표기 꼴, 짧은 값 정규식 | 문서, 스크립트 |
 | `safety` | 누르지 않을 단추, 창 여는 단추 후보, 내려받기 단추(정규식) | 스크립트 |

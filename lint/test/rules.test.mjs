@@ -17,6 +17,7 @@ const BULLET = String.fromCharCode(0x2022);
 const RULES = [
   'no-fixed-content-width', 'no-dashed-border', 'no-heavy-focus-style', 'no-dot-before-badge', 'no-direct-document-listener',
   'no-raw-aria-modal', 'no-relative-date', 'no-hardcoded-style', 'no-bulk-label', 'no-class-combination', 'no-date-field-in-popover',
+  'no-raw-viewport-check',
 ];
 
 // 고객사마다 바꿀 값을 harness.config.json에 두는 길을 함께 시험한다
@@ -27,6 +28,7 @@ const harnessConfig = {
     'no-raw-aria-modal': { allow: ['src/components/common/Modal.tsx'] },
     'no-class-combination': { combos: [{ name: '글자 단추 회색 hover', all: ['^text-link$', '^hover:bg-gray-'], message: '글자 단추의 hover는 브랜드 색 면을 쓴다.' }] },
     'no-hardcoded-style': { allowTokens: ['^border-\\[1px\\]$'] },
+    'no-raw-viewport-check': { allow: ['src/lib/useNarrow.ts'] },
   },
 };
 
@@ -69,6 +71,10 @@ const files = {
   // 창 안 날짜 칸
   'src/pages/bad-no-date-field-in-popover-2.tsx': `declare const Popover: any, DatePicker: any;\nexport const P = () => <Popover><div><DatePicker /></div><input type="date" /></Popover>;\n`,
   'src/pages/ok-no-date-field-in-popover.tsx': `declare const Popover: any, Calendar: any, DatePicker: any;\nexport const P = () => <div><Popover><Calendar /></Popover><DatePicker /></div>;\n`,
+  // 창 폭 직접 재기
+  'src/pages/bad-no-raw-viewport-check-3.tsx': `export const P = () => { const a = window.matchMedia('(max-width: 767px)').matches; const b = window.innerWidth < 768; const c = matchMedia(\`(min-width: 1024px)\`); return <div>{String(a && b && c)}</div>; };\n`,
+  'src/pages/ok-no-raw-viewport-check.tsx': `declare const useNarrow: () => boolean;\nexport const P = () => { const dark = window.matchMedia('(prefers-color-scheme: dark)').matches; const narrow = useNarrow(); return <div>{String(dark && narrow)}</div>; };\n`,
+  'src/lib/useNarrow.ts': `export const useNarrow = () => window.matchMedia('(max-width: 767px)').matches || window.innerWidth < 768;\n`,
   // 시험 파일은 규칙 밖
   'src/pages/ok-tests.test.tsx': `export const P = () => <div className="max-w-[1280px] border-dashed focus:ring-4" aria-modal="true" />;\n`,
 };
@@ -110,6 +116,7 @@ for (const rule of RULES) {
 test('allow에 둔 공용 장치 파일과 시험 파일은 걸리지 않는다', () => {
   assert.deepEqual(hits('src/components/common/useDismiss.ts'), []);
   assert.deepEqual(hits('src/components/common/Modal.tsx'), []);
+  assert.deepEqual(hits('src/lib/useNarrow.ts'), []);
   assert.deepEqual(hits('src/pages/ok-tests.test.tsx'), []);
 });
 

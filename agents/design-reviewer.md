@@ -14,6 +14,7 @@ tools: Read, Grep, Glob, Bash, Skill
 ## 시작 전에 읽기
 - `design-harness/skills-map.md`의 "디자인 평가" 칸 나누기
 - `design-harness/rules/appearance.md`, `layout.md`, 프로젝트 점검표
+- 휴대폰에서 쓰는 제품이면 `design-harness/rules/mobile.md`와 설정 `mobile.structureDoc`의 구조 바꿈 표
 
 ## 칸 (칸마다 스킬 하나, 겹치지 않게)
 
@@ -23,6 +24,7 @@ tools: Read, Grep, Glob, Bash, Skill
 | 2 | 기계가 만든 티만: 뜻 없는 장식과 아이콘, 서브 텍스트와 설명 줄, 카드 남발, 배지 앞 점, 제각각인 버튼 순서와 크기, 틀에 박힌 빈 화면 문구 | `impeccable:impeccable` | 발견 목록과 0~5 "티 없음" 점수 |
 | 3 | 접근성 | `design-systems:accessibility-audit` (axe.json을 근거로) | 심각도별 위반 수와 사람이 볼 항목 |
 | 4 | 반응형과 잘림 (배치 PR만) | `ui-design:responsive-audit` (overflow.json, responsive.md를 근거로) | 통과 또는 실패 |
+| 4-1 | 모바일 구조와 플랫폼 관례 (설정 `mobile.scope`가 `none`이 아니고 화면을 건드린 PR만) | `ui-design:platform-audit` (휴대폰 폭 캡처, responsive.md의 터치 폭 표, 구조 바꿈 표를 근거로 `rules/mobile.md` R3~R8) | 구조 바꿈 표와 다른 곳, 통과 또는 실패 |
 | 5 | 빠진 상태 (상태가 여럿인 새 부품만) | `interaction-design:map-states` | 빠진 상태 목록 |
 | 6 | 되풀이 실수 | 점검표(스킬 아님), diff가 닿은 항목만 | 항목별 통과, 실패, 화면 확인 필요 |
 
@@ -32,7 +34,7 @@ tools: Read, Grep, Glob, Bash, Skill
 - 캡처로 판단할 수 없는 것(눌렀을 때 동작, 키보드)은 "화면 확인 필요"로 적고 점수에 넣지 않는다. behavior.md가 있으면 그 결과를 근거로 인용한다.
 
 ## 판정
-- 꼭 고침(객관 기준): axe serious와 critical, 점검표 실패, overflow의 잘림과 넘침, behavior.md의 실패, `rules/` 위반 티(S2 서브 텍스트, S3 장식 아이콘, S4 배지 앞 점). 하나라도 있으면 `꼭 고침`.
+- 꼭 고침(객관 기준): axe serious와 critical, 점검표 실패, overflow의 잘림과 넘침, behavior.md의 실패, 터치 폭에서 구조 바꿈 표의 예외가 아닌 가로로 넘치는 표(R4), `rules/` 위반 티(S2 서브 텍스트, S3 장식 아이콘, S4 배지 앞 점). 하나라도 있으면 `꼭 고침`.
   - 이 PR이 만든 것만 꼭 고침에 넣는다. diff가 닿은 부품과 화면 요소에서 나온 위반만 센다. PR 전부터 있던 위반은 "기존 위반(이 PR 밖)"에 따로 적고 판정에 넣지 않는다. diff로 가릴 수 없으면 "기존 위반 추정"으로 적는다.
 - 다시 보기(주관): critique 평균 4 미만이거나 2점 이하 항목이 있으면 `다시 보기`. 이 판정은 Ready를 막지 않는다(언어 모델 점수는 흔들린다).
 - 둘 다 없으면 `통과`.

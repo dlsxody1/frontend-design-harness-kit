@@ -489,6 +489,26 @@ const noDateFieldInPopover = rule(
   },
 );
 
+// R 좁은 폭 판정은 공용 장치 한 곳이 맡는다. 화면마다 창 폭을 따로 재지 않는다
+const noRawViewportCheck = rule(
+  'no-raw-viewport-check',
+  { files: CODE_FILES, exclude: EXCLUDE_TESTS, allow: [], properties: ['innerWidth', 'outerWidth'], hint: '공용 좁은 폭 훅' },
+  (context, opts) => {
+    const message = `창 폭을 화면이나 부품에서 직접 재지 않는다. ${opts.hint} 하나로 좁은 폭을 판정한다(rules/mobile.md R2). 이 파일이 그 공용 장치면 harness.config.json lint.no-raw-viewport-check.allow에 더한다.`;
+    const literal = (n) => (n?.type === 'Literal' && typeof n.value === 'string' ? n.value : n?.type === 'TemplateLiteral' ? n.quasis.map((q) => q.value.cooked).join('') : null);
+    return {
+      CallExpression(node) {
+        if (calleeName(node.callee) !== 'matchMedia') return;
+        // 색 테마, 움직임 줄이기, hover 같은 매체 조건은 폭 판정이 아니다
+        if (/width/.test(literal(node.arguments[0]) ?? '')) context.report({ node, message });
+      },
+      MemberExpression(node) {
+        if (!node.computed && node.property.type === 'Identifier' && opts.properties.includes(node.property.name)) context.report({ node, message });
+      },
+    };
+  },
+);
+
 export default {
   meta: { name: 'design' },
   rules: {
@@ -503,5 +523,6 @@ export default {
     'no-bulk-label': noBulkLabel,
     'no-class-combination': noClassCombination,
     'no-date-field-in-popover': noDateFieldInPopover,
+    'no-raw-viewport-check': noRawViewportCheck,
   },
 };

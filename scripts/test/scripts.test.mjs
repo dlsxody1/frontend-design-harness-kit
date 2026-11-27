@@ -96,6 +96,28 @@ test('점검 계획: 화면 하나를 바꾸면 그 화면만 찍고 평가한�
   gitIn('checkout', '--', 'src/pages/ListPage.tsx');
 });
 
+test('점검 계획: 휴대폰에서 쓰는 제품이면 R 규칙을 붙이고, 구조 바꿈 표가 없으면 그것부터 낸다', () => {
+  const base = JSON.parse(readFileSync(join(repo, 'harness.config.json'), 'utf8'));
+  const cfg = join(tmpdir(), `design-plan-mobile-${process.pid}.json`);
+  try {
+    writeFileSync(cfg, JSON.stringify({ ...base, mobile: { scope: 'approve' } }));
+    const p = plan('--config', cfg, '--files', 'src/pages/ListPage.tsx');
+    assert.equal(ids(p)[0], 'mobile-structure');
+    assert.ok(p.briefRules.some((r) => r.id === 'R4'), 'R 규칙이 브리프에 들어간다');
+    assert.ok(p.machineRules.some((r) => r.id === 'R9'), '기계 검사가 있는 R9는 뺀다');
+    // 표가 있으면 구조 단계는 없고 R 규칙만 남는다
+    writeFileSync(cfg, JSON.stringify({ ...base, mobile: { scope: 'approve', structureDoc: 'docs/mobile.md' } }));
+    const q = plan('--config', cfg, '--files', 'src/pages/ListPage.tsx');
+    assert.ok(!ids(q).includes('mobile-structure'));
+    assert.ok(q.briefRules.some((r) => r.id === 'R4'));
+    // 데스크톱 전용이면 R 규칙을 넣지 않는다
+    const r = plan('--files', 'src/pages/ListPage.tsx');
+    assert.ok(!r.briefRules.some((x) => x.id.startsWith('R')));
+  } finally {
+    rmSync(cfg, { force: true });
+  }
+});
+
 test('점검 계획: 공용 부품을 바꾸면 전수 목록과 쓰는 화면의 동작 점검이 붙는다', () => {
   write('src/components/common/Modal.tsx', 'export const Modal = ({ title }: { title: string }) => <section role="dialog" aria-modal="true">{title}</section>;\n');
   const p = plan();
@@ -215,6 +237,46 @@ test('설치 질문의 답을 설정과 규칙의 팀 합의 자리에 적고, �
     // 팀 합의 줄은 그 규칙 절 안에 있다(다음 규칙 머리 앞)
     const p10 = again.slice(again.indexOf('## P10.'), again.indexOf('## P11.'));
     assert.match(p10, /이 팀의 합의/);
+  } finally {
+    rmSync(h, { recursive: true, force: true });
+  }
+});
+
+test('설치 질문: 휴대폰 범위가 있으면 터치 폭을 넣고, oxlint 설정을 만들거나 합친다', () => {
+  const h = mkdtempSync(join(tmpdir(), 'design-setup-m-'));
+  try {
+    const harnessRoot = join(scripts, '..');
+    for (const rel of ['scripts/setup-apply.mjs', 'harness.config.example.json', 'rules/mobile.md', 'lint/oxlintrc.example.json']) {
+      mkdirSync(dirname(join(h, 'design-harness', rel)), { recursive: true });
+      writeFileSync(join(h, 'design-harness', rel), readFileSync(join(harnessRoot, rel)));
+    }
+    // 기존 oxlint 설정의 다른 규칙과 플러그인은 남아야 한다
+    writeFileSync(join(h, '.oxlintrc.json'), JSON.stringify({ plugins: ['react'], jsPlugins: ['./other-plugin.js'], rules: { 'no-console': 'error', 'design/no-dashed-border': 'off' } }));
+    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'app', devDependencies: {} }));
+    const answers = { support: 'desktop', mobile: { scope: 'approve', when: 'day1', list: 'cards', grid: 'viewOnly' }, tools: { lint: 'oxlint' }, lint: { apply: true } };
+    writeFileSync(join(h, 'answers.json'), JSON.stringify(answers));
+    const apply = () => spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', '2026-11-27'], { cwd: h, encoding: 'utf8' });
+    const r = apply();
+    assert.equal(r.status, 0, r.stderr);
+    const config = JSON.parse(readFileSync(join(h, 'harness.config.json'), 'utf8'));
+    // 지원 폭 답이 데스크톱이어도 휴대폰에서 결재하면 휴대폰 폭을 잰다
+    assert.deepEqual(config.widths.filter((w) => w.touch).map((w) => w.name), ['tablet', 'phone']);
+    assert.equal(config.minTouchTarget, 44);
+    assert.equal(config.mobile.scope, 'approve');
+    assert.match(readFileSync(join(h, 'design-harness/rules/mobile.md'), 'utf8'), /- 이 팀의 합의: 휴대폰에서는 조회와 결재/);
+    const rc = JSON.parse(readFileSync(join(h, '.oxlintrc.json'), 'utf8'));
+    assert.deepEqual(rc.jsPlugins, ['./other-plugin.js', './design-harness/lint/design-harness-plugin.js']);
+    assert.equal(rc.settings.harness.config, 'harness.config.json');
+    assert.equal(rc.rules['no-console'], 'error');
+    assert.equal(rc.rules['design/no-dashed-border'], 'off', '팀이 끈 규칙은 그대로 둔다');
+    assert.equal(rc.rules['design/no-fixed-content-width'], 'warn', '처음에는 warn으로 넣는다');
+    assert.match(r.stdout, /oxlint가 없다/);
+    // 첫 실행에서 위반이 없던 규칙을 error로 올린다. 다시 돌려도 플러그인이 겹치지 않는다
+    writeFileSync(join(h, 'answers.json'), JSON.stringify({ ...answers, lint: { apply: true, errorRules: ['no-fixed-content-width'] } }));
+    assert.equal(apply().status, 0);
+    const again = JSON.parse(readFileSync(join(h, '.oxlintrc.json'), 'utf8'));
+    assert.equal(again.rules['design/no-fixed-content-width'], 'error');
+    assert.equal(again.jsPlugins.length, 2);
   } finally {
     rmSync(h, { recursive: true, force: true });
   }

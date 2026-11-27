@@ -179,6 +179,12 @@ if (screenRoutes.size) {
   add({ id: 'design-review', what: '디자인 평가(바뀐 화면만, 칸마다 스킬 한 번)', why: ['화면이 바뀜'], targets: routes });
 }
 if (behaviorRoutes.size) add({ id: 'behavior', what: '동작 점검(떠 있는 창, 덮는 창, 검색 칸)', why: ['떠 있는 창이나 덮는 창을 쓰는 화면이나 부품이 바뀜'], targets: [...behaviorRoutes] });
+// 모바일 구조(rules/mobile.md): 휴대폰에서 쓰는 제품이면 화면과 공용 부품에 R 규칙을 붙이고, 구조 바꿈 표가 없으면 그것부터 만들게 한다
+const mobileOn = (config.mobile?.scope && config.mobile.scope !== 'none') || (config.widths ?? []).some((w) => w.touch);
+if (mobileOn && items.some((i) => ['screen', 'shared', 'tokens', 'style'].includes(i.kind) && i.status !== 'D')) {
+  ruleLetters.add('R');
+  if (!config.mobile?.structureDoc) add({ id: 'mobile-structure', what: '모바일 구조 바꿈 표 먼저(rules/mobile.md R1)', why: ['휴대폰에서 쓰는 제품인데 설정 mobile.structureDoc이 비어 있음'] });
+}
 if (inventories.length) add({ id: 'inventory', what: '같은 종류 전수 목록(rules/workflow.md P4)', why: inventories.map((i) => `${i.file}: ${i.families.join(', ') || '가족 미상'}`) });
 
 // 명령과 맡길 작업자(docs/model-routing.md)
@@ -221,6 +227,10 @@ for (const s of steps) {
     case 'code-review':
       s.agent = 'code-reviewer';
       break;
+    case 'mobile-structure':
+      s.agent = 'coordinator';
+      s.note = 'skills-map.md 3절 3-3 순서(impeccable shape, adapt와 모바일 스킬)로 표를 만들고 경로를 설정 mobile.structureDoc에 적은 뒤 화면을 만든다.';
+      break;
     case 'inventory':
       s.command = inventories.filter((i) => i.search).map((i) => `rg -n "${i.search}" ${config.project?.srcDir ?? 'src'}`).join('\n') || null;
       s.agent = 'researcher';
@@ -230,7 +240,7 @@ for (const s of steps) {
   }
 }
 
-const ORDER = ['lint', 'typecheck', 'build', 'test', 'inventory', 'shots', 'responsive', 'behavior', 'design-review', 'code-review'];
+const ORDER = ['mobile-structure', 'lint', 'typecheck', 'build', 'test', 'inventory', 'shots', 'responsive', 'behavior', 'design-review', 'code-review'];
 steps.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 const level = items.every((i) => ['docs', 'other'].includes(i.kind))
