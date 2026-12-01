@@ -195,7 +195,20 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 
 - 스킬이 만든 메타 문구도 W3(slop 문구)와 G2(한 곳에서 만들기)를 따른다. 스킬 제안이 팀 규칙과 부딪히면 팀 규칙을 따른다.
 
-## 12. 전체 목록
+## 12. 레퍼런스 찾기 (skills/design-reference)
+
+새 종류 화면을 만들기 전에 레퍼런스를 정한다. 사용자에게 있는지 묻고, 없으면 찾는 것을 도울지 묻는다. 찾을 때 쓰는 곳:
+
+| 출처 | 잘 맞는 것 | 후보 목록 받기 |
+| --- | --- | --- |
+| [Landingfolio](https://www.landingfolio.com) | 웹 랜딩, 마케팅 화면, 헤더와 히어로 같은 컴포넌트, 업종별 첫인상 | `node design-harness/scripts/find-references.mjs --source landingfolio --category saas` 또는 `--component hero` |
+| [What Was IT](https://wwit.design) | 국내 모바일 앱 화면 흐름(로그인, 홈, 결제, 계좌 등), 한국어 문구와 밀도 | `node design-harness/scripts/find-references.mjs --source wwit --tag finance` 또는 `--query 결제` |
+
+- 업무 관리 화면(표, 조회 줄, 승인)은 두 출처 모두 직접 맞지 않는다. 같은 종류 화면과 디자인 시스템이 레퍼런스다.
+- 저장소에는 링크만 둔다. 캡처는 판단에 필요할 때 저장소 밖 임시 폴더에서 보고 지운다(Landingfolio 이용 약관 4항은 복제와 재배포를 금지한다. What Was IT의 캡처 권리는 원래 서비스에 있다).
+- 고른 레퍼런스는 브리프의 "레퍼런스" 칸과 설정 `references.doc`에 "가져올 것, 가져오지 않을 것"과 함께 적는다. design-reviewer가 이 칸을 보고 평가한다.
+
+## 13. 전체 목록
 
 | 플러그인 | 스킬 | 단계 | 쓰임 |
 | --- | --- | --- | --- |

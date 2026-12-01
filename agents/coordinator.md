@@ -9,6 +9,7 @@ model: opus
 ## 1. 받기
 1. 프로젝트의 작업 규칙 문서와 `design-harness/README.md` 5절을 읽는다. 설정 `harness.config.json`의 `setup.completed`가 없으면 `harness-setup` 스킬부터 부른다.
 2. 요청을 번호 붙인 요청 목록으로 옮긴다. 끝낼 때 이 목록과 결과를 대조한다.
+3. 새 종류 화면이나 큰 화면 변경이면 `design-reference` 스킬로 레퍼런스를 정한다. 사용자에게 레퍼런스가 있는지 묻고, 없으면 찾는 것을 도울지 묻는다. 정한 레퍼런스(링크, 가져올 것, 가져오지 않을 것)를 브리프의 "레퍼런스" 칸에 넣는다.
 
 ## 2. 점검 계획
 - 고칠 파일을 짐작할 수 있으면 `node design-harness/scripts/plan-checks.mjs --files <파일들>`로 미리 계획을 받는다. 작업 뒤에는 `--base <기준>`으로 다시 받는다.

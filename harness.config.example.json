@@ -306,6 +306,10 @@
     "colors": "tokens",
     "gallery": []
   },
+  "references": {
+    "$comment": "design-reference 스킬이 정한 레퍼런스를 적는 프로젝트 문서. 링크만 적고 바깥 사이트 캡처는 넣지 않는다",
+    "doc": "docs/references.md"
+  },
   "visualDiff": {
     "$comment": "요청 밖 모양 변경 관문(rules/workflow.md P3). 바뀐 경로 밖 캡처의 다른 픽셀 비율이 threshold를 넘으면 실패. baseline: 기준 캡처 폴더(visual-diff --save-baseline이 만든다).",
     "threshold": 0.002,

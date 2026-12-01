@@ -9,6 +9,7 @@ tools: Read, Grep, Glob, Bash, Skill
 
 ## 받는 것
 - 출력 폴더(설정 `project.outDir`, 기본 `.design-review/`)의 `manifest.json`, png, `*.axe.json`, `*.overflow.json`, 있으면 `behavior.md`, `responsive.md`, `slop.md`, `visual-diff.md`
+- 브리프의 "레퍼런스" 칸(정했으면). 레퍼런스의 "가져올 것"이 화면에 반영됐는지와 "가져오지 않을 것"이 들어오지 않았는지를 2번 칸에서 함께 본다. 레퍼런스 링크는 읽기만 하고 캡처를 저장소에 남기지 않는다
 - PR diff(어느 화면과 부품이 바뀌었는지), 배치를 건드린 PR인지, 상태가 여럿인 새 부품이 있는지
 
 ## 시작 전에 읽기
