@@ -79,9 +79,23 @@ test('점검표: 화면 파일을 고친 세션은 점검표 줄 없이 끝나�
   assert.match(edit.hookSpecificOutput.additionalContext, /점검표:/);
   const stop = (text) => run('stop-checklist.mjs', [user('고쳐 줘'), said(text)], { session_id: session });
   assert.equal(stop('열 폭을 고쳤다.')?.decision, 'block');
-  assert.equal(stop('열 폭을 고쳤다.\n점검표: L1 통과(넘침 json 비어 있음) / M5 못 봄(목 서버 없음)'), null);
+  // 화면 점검 스크립트를 한 번도 돌리지 않았으면 점검표 줄이 있어도 한 번 막는다
+  assert.match(stop('열 폭을 고쳤다.\n점검표: L1 못 봄 / M5 못 봄')?.reason ?? '', /화면 점검 스크립트/);
+  // 스크립트를 읽기만 한 명령은 돌린 것으로 치지 않는다(앞의 막음은 한 번뿐이라 새 세션으로 본다)
+  const s2 = `screen-1b-${process.pid}`;
+  run('post-edit-screen.mjs', [], { session_id: s2, tool_name: 'Edit', tool_input: { file_path: join(dir, 'src/pages/List.tsx') } });
+  assert.equal(run('stop-checklist.mjs', [user('고쳐 줘'), used('Bash', { command: 'cat design-harness/scripts/design-shots.mjs' }), result(), said('점검표: L1 통과')], { session_id: s2 })?.decision, 'block');
+  // 한 번 막은 뒤에는 이유를 적은 점검표 줄로 끝낼 수 있다
+  assert.equal(stop('열 폭을 고쳤다.\n점검표: L1 못 봄(개발 서버를 띄울 수 없음) / M5 못 봄(같은 이유)'), null);
   // 점검표 줄을 적은 뒤에는 목록이 비워져 다시 막지 않는다
   assert.equal(stop('다른 이야기.'), null);
+});
+
+test('점검표: 화면 점검 스크립트를 돌린 세션은 점검표 줄로 끝낸다', () => {
+  const session = `screen-4-${process.pid}`;
+  run('post-edit-screen.mjs', [], { session_id: session, tool_name: 'Edit', tool_input: { file_path: join(dir, 'src/pages/List.tsx') } });
+  const entries = [user('고쳐 줘'), used('Bash', { command: 'node design-harness/scripts/design-shots.mjs --route /list' }), result(), said('점검표: L1 통과(넘침 json 비어 있음)')];
+  assert.equal(run('stop-checklist.mjs', entries, { session_id: session }), null);
 });
 
 test('점검표: 화면 밖 파일과 시험 파일은 적지 않는다', () => {
@@ -95,5 +109,5 @@ test('점검표: 깊은 폴더의 화면 파일도 적는다', () => {
   const session = `screen-3-${process.pid}`;
   const edit = run('post-edit-screen.mjs', [], { session_id: session, tool_input: { file_path: join(dir, 'src/pages/a/b/Deep.tsx') } });
   assert.match(edit.hookSpecificOutput.additionalContext, /src\/pages\/a\/b\/Deep\.tsx/);
-  assert.equal(run('stop-checklist.mjs', [user('a'), said('점검표: L1 통과(측정 json)')], { session_id: session }), null);
+  assert.equal(run('stop-checklist.mjs', [user('a'), used('Bash', { command: 'node design-harness/scripts/slop-audit.mjs' }), result(), said('점검표: L1 통과(측정 json)')], { session_id: session }), null);
 });

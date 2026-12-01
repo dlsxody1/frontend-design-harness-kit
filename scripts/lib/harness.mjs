@@ -207,6 +207,22 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 export const fileSafe = (s) => s.replace(/[^\p{L}\p{N}-]+/gu, '_').replace(/^_+|_+$/g, '') || 'root';
 
+// 데이터 상태 행렬(rules/testing.md T4). --states all이면 설정 states.list 전부, "empty,error"면 그것만, 없으면 상태를 붙이지 않는다([null])
+export function statesFrom(config, arg) {
+  if (!arg) return [null];
+  const list = config.states?.list ?? ['loading', 'error', 'empty', 'many', 'long'];
+  const names = arg === 'all' ? list : arg.split(',').map((s) => s.trim()).filter(Boolean);
+  return names.length ? names : [null];
+}
+
+// 주소에 상태 시나리오를 붙인다(목 핸들러가 states.param 값으로 시나리오를 고른다)
+export function withState(config, url, state) {
+  if (!state) return url;
+  const u = new URL(url);
+  u.searchParams.set(config.states?.param ?? 'mockState', state);
+  return u.toString();
+}
+
 // 브라우저 문맥 옵션: 폭, 언어, 터치 폭이면 터치 에뮬레이션(rules/mobile.md R9)
 export function contextOptions(config, w) {
   return {
@@ -215,3 +231,16 @@ export function contextOptions(config, w) {
     ...(w.touch ? { hasTouch: true, isMobile: true } : {}),
   };
 }
+
+// 화면이 자리 잡기를 기다린다. 불러오는 중 상태(mockState=loading)처럼 응답이 끝나지 않는 화면도 있어
+// networkidle은 짧게 기다리고 넘긴다. 넘겼으면 false를 돌려준다.
+// busy를 주면(불러오는 중 표시 선택자, 기본 [aria-busy="true"]) 그 표시가 사라질 때까지도 기다린다.
+// 오류 상태는 서버 상태 라이브러리가 다시 시도하는 동안 불러오는 중으로 보여, 이것을 기다리지 않으면 오류 화면을 찍지 못한다.
+export async function settle(page, { timeout = 8000, busy = null, busyTimeout = 15000 } = {}) {
+  const idle = await page.waitForLoadState('networkidle', { timeout }).then(() => true, () => false);
+  if (!busy) return idle;
+  return page.waitForFunction((sel) => !document.querySelector(sel), busy, { timeout: busyTimeout }).then(() => idle, () => false);
+}
+
+// 상태 시나리오에 맞는 settle 옵션. 불러오는 중 상태는 그 표시를 찍어야 하므로 기다리지 않는다
+export const settleFor = (config, state) => ({ busy: state === 'loading' ? null : (config.selectors?.busy ?? '[aria-busy="true"]') });

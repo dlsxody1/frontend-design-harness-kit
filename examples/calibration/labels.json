@@ -1,0 +1,120 @@
+{
+  "$comment": "평가자 보정 묶음의 정답. file은 shots/의 캡처, route는 찍은 경로(1280 폭), slop은 AI 티가 있는가, codes는 rules/anti-patterns.md의 번호. make.mjs가 이 목록대로 변형을 만들어 찍는다.",
+  "items": [
+    {
+      "file": "x00-clean-books.png",
+      "route": "/books",
+      "slop": false,
+      "codes": [],
+      "note": "표본 앱 그대로"
+    },
+    {
+      "file": "x00-clean-empty.png",
+      "route": "/books?mockState=empty",
+      "slop": false,
+      "codes": [],
+      "note": "0건 상태. 빈 상태 문구는 무엇이 비었는지만 말한다"
+    },
+    {
+      "file": "x00-clean-home.png",
+      "route": "/",
+      "slop": false,
+      "codes": [],
+      "note": "처음 화면 그대로. 사서가 처리할 연체와 반납 예정 목록"
+    },
+    {
+      "file": "x01-gradient-title.png",
+      "route": "/books",
+      "slop": true,
+      "codes": [
+        "X1"
+      ],
+      "note": "제목에 그라데이션 글자, 조회 줄에 그라데이션 배경"
+    },
+    {
+      "file": "x02-glass-toolbar.png",
+      "route": "/books",
+      "slop": true,
+      "codes": [
+        "X2"
+      ],
+      "note": "조회 줄에 반투명 면과 backdrop-blur"
+    },
+    {
+      "file": "x03-card-in-card.png",
+      "route": "/books",
+      "slop": true,
+      "codes": [
+        "X3"
+      ],
+      "note": "조회 줄을 카드 안의 카드로 감쌈"
+    },
+    {
+      "file": "x04-shadow-radius-css.png",
+      "route": "/books",
+      "slop": true,
+      "codes": [
+        "X4"
+      ],
+      "note": "CSS 파일에서 카드, 칩, 단추, 입력에 큰 그림자와 큰 모서리(린트가 못 보는 자리)"
+    },
+    {
+      "file": "x05-accent-bar.png",
+      "route": "/books",
+      "slop": true,
+      "codes": [
+        "X5",
+        "X15"
+      ],
+      "note": "왼쪽 굵은 색 막대 안내 상자(서브 텍스트이기도 하다)"
+    },
+    {
+      "file": "x07-emoji.png",
+      "route": "/books",
+      "slop": true,
+      "codes": [
+        "X7"
+      ],
+      "note": "제목과 단추에 이모지"
+    },
+    {
+      "file": "x08-eyebrow.png",
+      "route": "/books",
+      "slop": true,
+      "codes": [
+        "X8"
+      ],
+      "note": "제목 위 작은 대문자 영어 머리말"
+    },
+    {
+      "file": "x10-default-palette.png",
+      "route": "/books",
+      "slop": true,
+      "codes": [
+        "X10",
+        "X4"
+      ],
+      "note": "Tailwind 기본 팔레트(text-indigo-600, bg-gray-100)와 큰 모서리, 넓은 여백"
+    },
+    {
+      "file": "x13-empty-cliche.png",
+      "route": "/books?mockState=empty",
+      "slop": true,
+      "codes": [
+        "X13",
+        "X14",
+        "X7"
+      ],
+      "note": "틀에 박힌 빈 화면 문구, 느낌표, 이모지"
+    },
+    {
+      "file": "x06-stat-row.png",
+      "route": "/",
+      "slop": true,
+      "codes": [
+        "X6"
+      ],
+      "note": "처음 화면에 근거 없는 숫자 카드 네 장 줄과 \"지난달 대비\" 추세 칩을 넣음"
+    }
+  ]
+}

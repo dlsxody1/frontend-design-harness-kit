@@ -10,7 +10,11 @@
 | [wording.md](wording.md) | W | 문구와 표기: 날짜, 버튼 이름 |
 | [component-contract.md](component-contract.md) | C | 공용 부품 상호작용 계약: 떠 있는 창, 덮는 창, 포커스, 키보드, 한글 입력 |
 | [mobile.md](mobile.md) | R | 모바일 구조: 범위와 구조 바꿈 표, 좁은 폭 판정, 앱 틀, 목록, 시트, 조회 줄, 폼, 터치 |
-| [mobile.md](mobile.md) | R | 모바일 구조: 범위와 구조 바꿈 표, 좁은 폭 판정, 앱 틀, 목록, 시트, 조회 줄, 폼, 터치 |
+| [architecture.md](architecture.md) | A | 코드 구조: 층과 의존 방향, 순수 함수와 훅, 업무 로직과 UI, 상수, 상태 자리, 효과, 프레임워크 경계, 라이브러리별 규약 |
+| [performance.md](performance.md) | F | 성능: 다시 그리는 범위, 메모, 목록 키와 가상화, 빌드 나누기와 예산, 캐시, 이미지와 글꼴 |
+| [testing.md](testing.md) | T | 시험: 층별 시험, 자리, 목 서버, 상태 행렬, 회귀 시험, 렌더 횟수 |
+| [anti-patterns.md](anti-patterns.md) | X | 디자인 안티패턴: AI가 만든 티가 나는 기본값과 대신 쓸 것 |
+| [seo.md](seo.md) | G | 검색 노출(설정 `frontend.seo`일 때): 메타데이터, 구조화 데이터, sitemap |
 | [workflow.md](workflow.md) | P | 작업 방식: 언어, 확인 주장, 요청 밖 변경, 전수 목록, 가정, 보고 |
 
 ## 규칙의 꼴

@@ -9,7 +9,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { applyPersona, contextOptions, ensureServer, fail, loadConfig, measureOverflow, resolveRoutes, rolesFor, setSidePanel, stamp, stopServers, urlFor, widthsFrom } from './lib/harness.mjs';
+import { applyPersona, contextOptions, ensureServer, fail, loadConfig, measureOverflow, resolveRoutes, rolesFor, setSidePanel, stamp, stopServers, urlFor, widthsFrom, settle, settleFor } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -110,9 +110,10 @@ try {
       const url = urlFor(config, route.url, role);
       const item = { role, path: route.path, width: w.name, viewport: `${w.width}x${w.height}`, touch: Boolean(w.touch) };
       try {
-        await page.goto(url, { waitUntil: 'networkidle' });
+        await page.goto(url, { waitUntil: 'load' });
+        await settle(page);
         item.sidePanel = await setSidePanel(config, page, w.sidePanel);
-        await page.waitForLoadState('networkidle');
+        await settle(page, settleFor(config, null));
         await page.evaluate(() => document.fonts?.ready);
         item.overflow = await page.evaluate(measureOverflow, { shortValue: sel.shortValue, shortValuePattern: config.dateFormat?.shortValuePattern });
         Object.assign(item, await page.evaluate(measureLayout, { minTarget: all.minTouchTarget, card: sel.card, devTool: sel.devTool }));

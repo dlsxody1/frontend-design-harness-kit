@@ -1,0 +1,257 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { colorTokenNames, judgeSlop } from '../lib/slop.mjs';
+
+// 번들 예산, 검색 노출, 디자인 안티패턴 측정, 요청 밖 모양 변경 점검을 실제로 돌려 본다.
+// 브라우저가 필요한 시험은 Playwright chromium이 없으면 건너뛴다.
+const scripts = fileURLToPath(new URL('..', import.meta.url));
+let dir;
+const write = (rel, text) => {
+  mkdirSync(dirname(join(dir, rel)), { recursive: true });
+  writeFileSync(join(dir, rel), text);
+};
+const run = (script, ...args) => spawnSync(process.execPath, [join(scripts, script), ...args], { cwd: dir, encoding: 'utf8' });
+// 시험 프로세스 안의 화면 서버가 응답하려면 자식 프로세스를 기다리는 동안 이벤트 루프가 돌아야 한다(spawnSync는 막는다)
+const runAsync = (script, ...args) => new Promise((ok) => {
+  const child = spawn(process.execPath, [join(scripts, script), ...args], { cwd: dir });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (d) => (stdout += d));
+  child.stderr.on('data', (d) => (stderr += d));
+  child.on('close', (status) => ok({ status, stdout, stderr }));
+});
+
+let hasBrowser = false;
+try {
+  const { chromium } = await import('@playwright/test');
+  hasBrowser = existsSync(chromium.executablePath());
+} catch {
+  hasBrowser = false;
+}
+
+before(() => {
+  dir = mkdtempSync(join(tmpdir(), 'design-audits-'));
+});
+after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+
+test('번들 예산: index.html이 부르는 js의 gzip 합과 조각 크기를 예산과 견준다', () => {
+  // 압축이 잘 안 되는 큰 조각 하나와 작은 첫 화면 조각
+  const noise = Array.from({ length: 60000 }, (_, i) => ((i * 2654435761) >>> 0).toString(36)).join('');
+  write('dist/index.html', '<!doctype html><script type="module" crossorigin src="/assets/index-a1.js"></script><link rel="modulepreload" crossorigin href="/assets/vendor-b2.js">');
+  write('dist/assets/index-a1.js', 'console.log("app");'.repeat(50));
+  write('dist/assets/vendor-b2.js', 'export const v = 1;'.repeat(50));
+  write('dist/assets/BooksPage-c3.js', `export const x = "${noise}";`);
+  write('harness.config.json', JSON.stringify({ project: { outDir: '.design-review' }, frontend: { framework: 'vite', bundleBudget: { dir: 'dist', initialKb: 180, chunkKb: 50 } } }));
+  const r = run('bundle-budget.mjs');
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  const result = JSON.parse(readFileSync(join(dir, '.design-review/bundle.json'), 'utf8'));
+  assert.deepEqual(result.initial.files.map((f) => f.file).sort(), ['assets/index-a1.js', 'assets/vendor-b2.js']);
+  assert.ok(result.initial.gzipKb < 1);
+  assert.equal(result.fails.length, 1);
+  assert.match(result.fails[0].what, /BooksPage-c3\.js/);
+  // 예산을 올리면 통과한다
+  assert.equal(run('bundle-budget.mjs', '--chunk-kb', '5000').status, 0);
+  // 빌드 결과가 없으면 알린다
+  const missing = run('bundle-budget.mjs', '--dir', 'nope');
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /빌드 결과가 없습니다/);
+});
+
+test('디자인 안티패턴 판정: 기준을 넘는 측정값만 실패로 내고 번호를 붙인다', () => {
+  const zero = { count: 0, examples: [] };
+  const metrics = { tokens: 3, gradient: { count: 1, examples: ['h1'] }, clipText: zero, backdrop: zero, accentBorder: zero, shadowed: { count: 6, examples: [] }, cardDepth: { count: 2, examples: ['div'] }, fontSizes: { count: 7, examples: [] }, fontWeights: zero, radii: zero, offTokenColors: zero, emoji: zero, uppercaseLabel: zero, iconLabels: { count: 4, total: 5, ratio: 0.8, examples: [] }, hoverTransform: zero, centered: zero, transitionAll: { count: 2, examples: [] } };
+  const { fails, warns } = judgeSlop(metrics, {});
+  assert.deepEqual(fails.map((f) => f.key).sort(), ['cardDepth', 'gradient', 'iconLabels']);
+  assert.equal(fails.find((f) => f.key === 'gradient').id, 'X1');
+  assert.deepEqual(warns.map((w) => w.key), ['transitionAll']);
+  // 팀이 카드 깊이를 2까지 허용하면 그 항목은 실패가 아니다
+  assert.ok(!judgeSlop(metrics, { maxCardDepth: 2 }).fails.some((f) => f.key === 'cardDepth'));
+  assert.deepEqual(colorTokenNames('@theme {\n  --color-ink: #111;\n  --color-primary-soft: #eef;\n  --spacing-x: 1rem;\n}'), ['--color-ink', '--color-primary-soft']);
+});
+
+test('디자인 안티패턴 판정: 주 단추가 기준(1개)을 넘으면 X18, 선택자를 정하지 않았으면(-1) 보지 않는다', () => {
+  const zero = { count: 0, examples: [] };
+  const base = { tokens: 3, gradient: zero, clipText: zero, backdrop: zero, accentBorder: zero, shadowed: zero, cardDepth: zero, fontSizes: zero, fontWeights: zero, radii: zero, offTokenColors: zero, emoji: zero, uppercaseLabel: zero, iconLabels: { count: 0, total: 0, ratio: 0, examples: [] }, hoverTransform: zero, centered: zero, transitionAll: zero };
+  assert.ok(judgeSlop({ ...base, primaryButtons: { count: 3, examples: ['a', 'b', 'c'] } }).fails.some((f) => f.key === 'primaryButtons' && f.id === 'X18'));
+  assert.equal(judgeSlop({ ...base, primaryButtons: { count: 1, examples: [] } }).fails.length, 0);
+  assert.equal(judgeSlop({ ...base, primaryButtons: { count: -1, examples: [] } }).fails.length, 0);
+});
+
+test('검색 노출(--file): 메타가 다 있는 HTML은 통과하고, 빠진 HTML과 중복 title은 실패한다', { skip: !hasBrowser && 'Playwright chromium 없음' }, () => {
+  const good = (path, title) => `<!doctype html><html lang="ko"><head><title>${title}</title>
+<meta name="description" content="${title}: 대여 현황과 반납 예정일을 한 화면에서 보고 연체된 대여를 바로 찾을 수 있는 관리 화면이다.">
+<link rel="canonical" href="https://example.com${path}">
+<meta property="og:title" content="${title}"><meta property="og:description" content="도서 대여 현황"><meta property="og:image" content="https://example.com/og.png"><meta property="og:url" content="https://example.com${path}">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"${title}"}</script>
+</head><body><h1>${title}</h1></body></html>`;
+  write('good-a.html', good('/a', '도서 대여 현황 | 도서관'));
+  write('good-b.html', good('/b', '회원 목록과 등급 | 도서관'));
+  write('bad.html', '<!doctype html><html><head><title>홈</title><script type="application/ld+json">{bad json}</script></head><body><h1>a</h1><h1>b</h1></body></html>');
+  write('dup.html', good('/c', '도서 대여 현황 | 도서관'));
+  const ok = run('seo-audit.mjs', '--file', 'good-a.html', '--file', 'good-b.html', '--name', 'ok');
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  const bad = run('seo-audit.mjs', '--file', 'good-a.html', '--file', 'bad.html', '--file', 'dup.html', '--name', 'bad');
+  assert.equal(bad.status, 1);
+  const result = JSON.parse(readFileSync(join(dir, '.design-review/seo-bad/seo.json'), 'utf8'));
+  const page = (name) => result.pages.find((p) => p.path === name);
+  const whats = page('bad.html').fails.map((f) => f.what).join('\n');
+  for (const re of [/title 길이/, /description 없음/, /canonical 없음/, /Open Graph 빠짐/, /twitter:card/, /<html lang> 없음/, /h1이 2개/, /JSON-LD를 읽지 못함/]) assert.match(whats, re);
+  assert.ok(page('dup.html').fails.some((f) => /title가 2개 경로에서 같음/.test(f.what)), '경로 사이 title 중복');
+  assert.ok(page('good-a.html').fails.some((f) => /title가 2개 경로에서 같음/.test(f.what)));
+});
+
+// 시험용 화면 서버: 경로마다 다른 HTML
+async function serve(pages) {
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const body = pages[url.pathname];
+    if (body === undefined) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(typeof body === 'function' ? body(url) : body);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  return { server, base: `http://127.0.0.1:${server.address().port}` };
+}
+
+const TOKENS = ':root { --color-ink: #1b2430; --color-surface: #ffffff; --color-canvas: #f6f7f9; --color-line: #d8e0e8; --color-primary: #175cd3; }';
+const CLEAN = `<!doctype html><html lang="ko"><head><style>${TOKENS} body{margin:0;font:14px sans-serif;color:var(--color-ink);background:var(--color-canvas)} .card{background:var(--color-surface);border:1px solid var(--color-line);border-radius:8px;padding:16px;width:600px} button{font:inherit;color:var(--color-ink);background:var(--color-surface);border:1px solid var(--color-line);border-radius:6px}</style></head>
+<body><main><h1>도서</h1><div class="card"><p>대여 가능한 책 목록</p><button>초기화</button></div></main></body></html>`;
+const SLOPPY = `<!doctype html><html lang="ko"><head><style>${TOKENS} body{margin:0;font:14px sans-serif;color:var(--color-ink);background:var(--color-canvas)}
+.hero{background:linear-gradient(90deg,#7c3aed,#2563eb);padding:24px;width:700px}
+.glass{backdrop-filter:blur(8px);background:rgba(255,255,255,.6);padding:16px}
+.card{background:#fff;border:1px solid #e5e7eb;box-shadow:0 10px 15px rgba(0,0,0,.1);border-radius:16px;padding:16px;width:600px;min-height:80px}
+.accent{border-left:4px solid #6366f1;background:#fff;padding:12px;width:500px}
+.eyebrow{text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.lift:hover{transform:translateY(-2px)}
+.fancy{color:#9333ea}</style></head>
+<body><main><div class="hero"><p class="eyebrow">Overview</p><h1>대시보드 🚀</h1></div><div class="glass">유리</div>
+<div class="card lift"><div class="card"><p class="fancy">카드 안 카드</p></div></div><div class="accent">왼쪽 막대</div></main></body></html>`;
+
+test('디자인 안티패턴 측정: 깨끗한 화면은 통과하고, slop 화면은 항목마다 잡는다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  const { server, base } = await serve({ '/clean': CLEAN, '/sloppy': SLOPPY });
+  try {
+    write('src/styles/tokens.css', TOKENS);
+    write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/clean' }, persona: { method: 'none' },
+      routes: { list: [{ path: '/clean' }, { path: '/sloppy' }] }, tokens: { file: 'src/styles/tokens.css' },
+      widths: [{ name: 'wide', width: 1280, height: 800 }], shotWidths: ['wide'], slop: { maxCenteredBlocks: 2 },
+    }));
+    const clean = await runAsync('slop-audit.mjs', '--route', '^/clean$', '--name', 'clean');
+    assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+    const sloppy = await runAsync('slop-audit.mjs', '--route', '^/sloppy$', '--name', 'sloppy');
+    assert.equal(sloppy.status, 1, sloppy.stdout + sloppy.stderr);
+    const result = JSON.parse(readFileSync(join(dir, '.design-review/slop-sloppy/slop.json'), 'utf8'));
+    const keys = result.results[0].fails.map((f) => f.key);
+    for (const k of ['gradient', 'backdrop', 'accentBorder', 'cardDepth', 'emoji', 'uppercaseLabel', 'hoverTransform', 'offTokenColors']) assert.ok(keys.includes(k), `${k} 빠짐: ${keys}`);
+    assert.match(readFileSync(join(dir, '.design-review/slop-sloppy/slop.md'), 'utf8'), /X1 그라데이션/);
+  } finally {
+    server.close();
+  }
+});
+
+// Tailwind 4는 hover 규칙을 중첩한다. 그 클래스를 쓰는 요소가 화면에 없으면 걸리지 않아야 한다
+// (하네스를 깐 프로젝트에서 Tailwind가 design-harness/의 시험 글까지 읽어 클래스를 만들어도 오탐이 나지 않게)
+const NESTED = (used) => `<!doctype html><html lang="ko"><head><style>${TOKENS} body{margin:0;font:14px sans-serif;color:var(--color-ink);background:var(--color-canvas)} button{font:inherit;color:var(--color-ink);background:var(--color-surface);border:1px solid var(--color-line);border-radius:6px}
+.hover\\:scale-105 { &:hover { @media (hover: hover) { scale: 1.05; } } }</style></head>
+<body><main><h1>도서</h1><button${used ? ' class="hover:scale-105"' : ''}>초기화</button></main></body></html>`;
+
+test('디자인 안티패턴 측정: 중첩된 hover 규칙은 그 클래스를 쓰는 요소가 있을 때만 잡는다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  const { server, base } = await serve({ '/unused': NESTED(false), '/used': NESTED(true) });
+  try {
+    write('src/styles/tokens.css', TOKENS);
+    write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/unused' }, persona: { method: 'none' },
+      routes: { list: [{ path: '/unused' }, { path: '/used' }] }, tokens: { file: 'src/styles/tokens.css' },
+      widths: [{ name: 'wide', width: 1280, height: 800 }], shotWidths: ['wide'],
+    }));
+    const unused = await runAsync('slop-audit.mjs', '--route', '^/unused$', '--name', 'unused');
+    assert.equal(unused.status, 0, unused.stdout + unused.stderr);
+    const used = await runAsync('slop-audit.mjs', '--route', '^/used$', '--name', 'used');
+    assert.equal(used.status, 1, used.stdout + used.stderr);
+    const result = JSON.parse(readFileSync(join(dir, '.design-review/slop-used/slop.json'), 'utf8'));
+    assert.ok(result.results[0].fails.some((f) => f.key === 'hoverTransform'));
+  } finally {
+    server.close();
+  }
+});
+
+test('design-shots --states: 응답이 끝나지 않는 불러오는 중 상태에서도 멈추지 않고 찍는다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  // 페이지가 끝나지 않는 요청(목 서버의 loading 시나리오)을 거는 경우
+  const hang = createServer((req, res) => {
+    if (req.url.startsWith('/api')) return; // 응답하지 않는다
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<!doctype html><html lang="ko"><body><main><h1>목록</h1><p>불러오는 중</p></main><script>fetch('/api/slow')</script></body></html>`);
+  });
+  await new Promise((ok) => hang.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${hang.address().port}`;
+  try {
+    write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/list' }, persona: { method: 'none' },
+      widths: [{ name: 'wide', width: 800, height: 600 }], shotWidths: ['wide'], states: { param: 'mockState', list: ['loading'] },
+    }));
+    const r = await runAsync('design-shots.mjs', '--route', '/list', '--states', 'all', '--name', 'loading', '--no-cache');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(existsSync(join(dir, '.design-review/loading/route-list-loading-wide.png')));
+  } finally {
+    hang.closeAllConnections?.();
+    hang.close();
+  }
+});
+
+test('design-shots --states: 상태 시나리오마다 주소에 param을 붙여 찍는다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  const { server, base } = await serve({ '/list': (url) => `<!doctype html><html lang="ko"><body><main><h1>목록</h1><p>${url.searchParams.get('mockState') ?? '보통'}</p></main></body></html>` });
+  try {
+    write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/list' }, persona: { method: 'none' },
+      widths: [{ name: 'wide', width: 800, height: 600 }], shotWidths: ['wide'], states: { param: 'mockState', list: ['empty', 'error'] },
+    }));
+    const r = await runAsync('design-shots.mjs', '--route', '/list', '--states', 'all', '--name', 'states', '--no-cache');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const m = JSON.parse(readFileSync(join(dir, '.design-review/states/manifest.json'), 'utf8'));
+    assert.deepEqual(m.shots.map((s) => s.file).sort(), ['route-list-empty-wide.png', 'route-list-error-wide.png']);
+    assert.ok(m.shots.every((s) => new URL(s.url).searchParams.get('mockState') === s.state));
+  } finally {
+    server.close();
+  }
+});
+
+test('요청 밖 모양 변경: 바뀐 경로는 판정에서 빼고, 그 밖의 화면이 바뀌면 실패한다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  let color = 'white';
+  const page = () => `<!doctype html><html lang="ko"><body style="margin:0"><main><h1>화면</h1><div style="width:300px;height:200px;background:${color}"></div></main></body></html>`;
+  const { server, base } = await serve({ '/a': page, '/b': page });
+  try {
+    write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/a' }, persona: { method: 'none' },
+      widths: [{ name: 'wide', width: 800, height: 600 }], shotWidths: ['wide'], visualDiff: { threshold: 0.002, baseline: '.design-review/baseline' },
+    }));
+    assert.equal((await runAsync('design-shots.mjs', '--route', '/a', '--route', '/b', '--name', 'before', '--no-cache')).status, 0);
+    const save = await runAsync('visual-diff.mjs', '--save-baseline', '--current', '.design-review/before');
+    assert.equal(save.status, 0, save.stderr);
+    // 같은 화면이면 통과
+    assert.equal((await runAsync('design-shots.mjs', '--route', '/a', '--route', '/b', '--name', 'same', '--no-cache')).status, 0);
+    const same = await runAsync('visual-diff.mjs', '--current', '.design-review/same', '--name', 'same');
+    assert.equal(same.status, 0, same.stdout + same.stderr);
+    // 두 화면이 바뀌었는데 /a만 요청했다 → /b가 실패
+    color = 'black';
+    assert.equal((await runAsync('design-shots.mjs', '--route', '/a', '--route', '/b', '--name', 'after', '--no-cache')).status, 0);
+    const diff = await runAsync('visual-diff.mjs', '--current', '.design-review/after', '--changed', '/a', '--name', 'after');
+    assert.equal(diff.status, 1, diff.stdout + diff.stderr);
+    const result = JSON.parse(readFileSync(join(dir, '.design-review/visual-diff-after/visual-diff.json'), 'utf8'));
+    const by = Object.fromEntries(result.compared.map((c) => [c.id, c]));
+    assert.equal(by['/a'].requested, true);
+    assert.equal(by['/a'].failed, false);
+    assert.equal(by['/b'].failed, true);
+    assert.ok(by['/b'].ratio > 0.05);
+    assert.ok(readdirSync(join(dir, '.design-review/visual-diff-after')).some((f) => f.endsWith('.diff.png')), '다른 곳을 칠한 그림을 남긴다');
+  } finally {
+    server.close();
+  }
+});

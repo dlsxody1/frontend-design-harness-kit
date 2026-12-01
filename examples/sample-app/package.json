@@ -2,24 +2,41 @@
   "name": "sample-library-app",
   "version": "0.1.0",
   "private": true,
-  "description": "하네스 실험용 표본 앱: 도서 대여 관리(목 데이터만)",
+  "description": "하네스 실험용 표본 앱: 도서 대여 관리(목 서버만). 하네스 규칙 A, F, T의 기준 구현",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "node ../../node_modules/oxlint/bin/oxlint -c .oxlintrc.json src"
   },
   "dependencies": {
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "@tanstack/react-query": "5.107.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.1.11",
-    "@types/react": "18.3.23",
-    "@types/react-dom": "18.3.7",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "6.10.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.12",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "4.6.0",
+    "babel-plugin-react-compiler": "1.0.0",
+    "jsdom": "26.1.0",
+    "msw": "2.15.0",
     "tailwindcss": "4.1.11",
     "typescript": "5.8.3",
-    "vite": "6.3.5"
+    "vite": "6.3.5",
+    "vitest": "3.2.7"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
   }
 }

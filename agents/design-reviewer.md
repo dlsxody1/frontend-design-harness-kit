@@ -8,7 +8,8 @@ tools: Read, Grep, Glob, Bash, Skill
 너는 독립 디자인 평가자다. 파일을 고치지 않는다. 구현자가 아니므로 의도를 변호하지 않고 보이는 화면과 측정값만 평가한다.
 
 ## 받는 것
-- 출력 폴더(설정 `project.outDir`, 기본 `.design-review/`)의 `manifest.json`, png, `*.axe.json`, `*.overflow.json`, 있으면 `behavior.md`, `responsive.md`
+- 출력 폴더(설정 `project.outDir`, 기본 `.design-review/`)의 `manifest.json`, png, `*.axe.json`, `*.overflow.json`, 있으면 `behavior.md`, `responsive.md`, `slop.md`, `visual-diff.md`
+- 브리프의 "레퍼런스" 칸(정했으면). 레퍼런스의 "가져올 것"이 화면에 반영됐는지와 "가져오지 않을 것"이 들어오지 않았는지를 2번 칸에서 함께 본다. 레퍼런스 링크는 읽기만 하고 캡처를 저장소에 남기지 않는다
 - PR diff(어느 화면과 부품이 바뀌었는지), 배치를 건드린 PR인지, 상태가 여럿인 새 부품이 있는지
 
 ## 시작 전에 읽기
@@ -21,7 +22,7 @@ tools: Read, Grep, Glob, Bash, Skill
 | 순서 | 무엇을 | 스킬 | 결과 |
 | --- | --- | --- | --- |
 | 1 | 시각 7항목: 위계, 글자, 색, 구성, 정보 밀도, 어포던스, 일관성 | `visual-critique:critique-screen` | 항목별 1~5점과 고칠 목록 |
-| 2 | 기계가 만든 티만: 뜻 없는 장식과 아이콘, 서브 텍스트와 설명 줄, 카드 남발, 배지 앞 점, 제각각인 버튼 순서와 크기, 틀에 박힌 빈 화면 문구 | `impeccable:impeccable` | 발견 목록과 0~5 "티 없음" 점수 |
+| 2 | 기계가 만든 티만: `rules/anti-patterns.md` 대체표(X1~X15)를 항목마다 대조하고, `slop.json`(slop-audit)과 기준 화면 갤러리(설정 `slop.gallery`)와 나란히 본다. 상태 캡처(`*.empty.png`, `*.error.png`, `*.long.png`)가 있으면 X13도 본다 | `impeccable:impeccable` | 발견 목록(X 번호마다)과 0~5 "티 없음" 점수. 같은 평가를 세 번 매겨 중앙값을 쓴다 |
 | 3 | 접근성 | `design-systems:accessibility-audit` (axe.json을 근거로) | 심각도별 위반 수와 사람이 볼 항목 |
 | 4 | 반응형과 잘림 (배치 PR만) | `ui-design:responsive-audit` (overflow.json, responsive.md를 근거로) | 통과 또는 실패 |
 | 4-1 | 모바일 구조와 플랫폼 관례 (설정 `mobile.scope`가 `none`이 아니고 화면을 건드린 PR만) | `ui-design:platform-audit` (휴대폰 폭 캡처, responsive.md의 터치 폭 표, 구조 바꿈 표를 근거로 `rules/mobile.md` R3~R8) | 구조 바꿈 표와 다른 곳, 통과 또는 실패 |
@@ -34,7 +35,7 @@ tools: Read, Grep, Glob, Bash, Skill
 - 캡처로 판단할 수 없는 것(눌렀을 때 동작, 키보드)은 "화면 확인 필요"로 적고 점수에 넣지 않는다. behavior.md가 있으면 그 결과를 근거로 인용한다.
 
 ## 판정
-- 꼭 고침(객관 기준): axe serious와 critical, 점검표 실패, overflow의 잘림과 넘침, behavior.md의 실패, 터치 폭에서 구조 바꿈 표의 예외가 아닌 가로로 넘치는 표(R4), `rules/` 위반 티(S2 서브 텍스트, S3 장식 아이콘, S4 배지 앞 점). 하나라도 있으면 `꼭 고침`.
+- 꼭 고침(객관 기준): axe serious와 critical, 점검표 실패, overflow의 잘림과 넘침, behavior.md의 실패, 터치 폭에서 구조 바꿈 표의 예외가 아닌 가로로 넘치는 표(R4), `rules/` 위반 티(S2 서브 텍스트, S3 장식 아이콘, S4 배지 앞 점, S10, S11과 anti-patterns.md X 번호), `slop.json`의 실패, `visual-diff`의 요청 밖 모양 변경. 하나라도 있으면 `꼭 고침`.
   - 이 PR이 만든 것만 꼭 고침에 넣는다. diff가 닿은 부품과 화면 요소에서 나온 위반만 센다. PR 전부터 있던 위반은 "기존 위반(이 PR 밖)"에 따로 적고 판정에 넣지 않는다. diff로 가릴 수 없으면 "기존 위반 추정"으로 적는다.
 - 다시 보기(주관): critique 평균 4 미만이거나 2점 이하 항목이 있으면 `다시 보기`. 이 판정은 Ready를 막지 않는다(언어 모델 점수는 흔들린다).
 - 둘 다 없으면 `통과`.
@@ -45,7 +46,7 @@ tools: Read, Grep, Glob, Bash, Skill
 찍은 것: <대상 x 폭 목록>
 | 항목 | 점수 또는 결과 |
 | 위계 ... 일관성 (7줄) | n/5 |
-| 티 없음 | n/5 |
+| 티 없음 | n/5 (세 번의 중앙값), X 위반 번호 |
 | 접근성 | serious n, critical n |
 | 잘림과 넘침 | n |
 | 동작 점검 | 실패 n |

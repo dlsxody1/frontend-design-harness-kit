@@ -12,7 +12,12 @@
     "check": "node scripts/check-syntax.mjs",
     "shots": "node scripts/design-shots.mjs",
     "behavior": "node scripts/behavior-audit.mjs",
-    "responsive": "node scripts/responsive-audit.mjs"
+    "responsive": "node scripts/responsive-audit.mjs",
+    "slop": "node scripts/slop-audit.mjs",
+    "visual-diff": "node scripts/visual-diff.mjs",
+    "seo": "node scripts/seo-audit.mjs",
+    "refs": "node scripts/find-references.mjs",
+    "bundle": "node scripts/bundle-budget.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

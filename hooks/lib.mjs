@@ -10,6 +10,7 @@ export const DEFAULT_HOOKS = {
   claimWords: ['확인함', '확인했다', '통과', '점검했다', '검증했다'],
   evidenceTools: ['Bash', 'PowerShell', 'mcp__'],
   checklistMarker: '점검표:',
+  screenCheckCommands: ['design-shots', 'slop-audit', 'responsive-audit', 'behavior-audit'],
   skills: [],
 };
 
@@ -77,6 +78,16 @@ export function currentTurn(entries) {
     }
   }
   return { texts, tools };
+}
+
+// 세션 전체에서 셸 도구(Bash, PowerShell)로 돌린 명령 글
+export function sessionCommands(entries) {
+  const out = [];
+  for (const e of entries) {
+    if (e.type !== 'assistant') continue;
+    for (const b of blocks(e)) if (b.type === 'tool_use' && /^(Bash|PowerShell)$/.test(b.name) && typeof b.input?.command === 'string') out.push(b.input.command);
+  }
+  return out;
 }
 
 // 코드 블록, 인라인 코드, 주소, 경로를 뺀 글
