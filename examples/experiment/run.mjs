@@ -4,6 +4,10 @@
 //   node examples/experiment/run.mjs prepare  --out <작업 폴더>     표본 앱 복사본 4개(조건 2 x 프롬프트 2)를 만든다
 //   node examples/experiment/run.mjs generate --out <작업 폴더>     복사본마다 claude -p(sonnet)를 함께 돌린다
 //   node examples/experiment/run.mjs measure  --out <작업 폴더>     린트, 타입 검사, 캡처, 동작 점검, 반응형 점검을 돌려 measure.json에 모은다
+//   node examples/experiment/run.mjs calibrate --verdicts <평가 결과 json>   design-reviewer가 보정 묶음(examples/calibration)을 맞힌 비율을 낸다
+//
+// 프롬프트의 bait: true는 공용 부품이 없는 미끼 프롬프트다(대시보드, 설정, 첫 실행). AI 티 차단 효과는 이 프롬프트에서 잰다.
+// --only로 고른다(예: --only a-p3 --only b-p3).
 //
 // 작업 폴더는 저장소 밖에 둔다(복사본마다 node_modules가 들어간다). 조건 (가)에는 하네스의 어떤 파일도 넣지 않는다.
 // 평가(점검표, AI 티, 시각 점수)는 만든 쪽과 다른 하위 에이전트가 measure 뒤에 한다(docs/results.md 2절).
@@ -20,14 +24,20 @@ const { values, positionals } = parseArgs({
     only: { type: 'string', multiple: true },
     model: { type: 'string', default: 'sonnet' },
     'timeout-min': { type: 'string', default: '45' },
+    verdicts: { type: 'string' },
   },
 });
 const command = positionals[0];
+const here = fileURLToPath(new URL('.', import.meta.url));
+if (command === 'calibrate') {
+  calibrate();
+  process.exit(0);
+}
 if (!values.out || !['prepare', 'generate', 'measure'].includes(command)) {
   console.error('쓰는 법: node examples/experiment/run.mjs <prepare|generate|measure> --out <작업 폴더> [--only b-p1]');
+  console.error('        node examples/experiment/run.mjs calibrate --verdicts <평가 결과 json>');
   process.exit(1);
 }
-const here = fileURLToPath(new URL('.', import.meta.url));
 const harness = resolve(here, '../..');
 const sample = resolve(here, '../sample-app');
 const out = resolve(values.out);
@@ -40,7 +50,8 @@ const RUNS = [];
 );
 const selected = RUNS.filter((r) => !values.only?.length || values.only.includes(r.id));
 const sh = (cmd, args, cwd) => {
-  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
+  // node를 직접 부를 때는 셸을 거치지 않는다(Windows cmd.exe가 정규식의 ^를 지운다). npx와 git만 셸로
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32' && cmd !== process.execPath, maxBuffer: 64 * 1024 * 1024 });
   return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 };
 
@@ -118,10 +129,9 @@ function generate(run) {
 }
 
 // ---------- measure ----------
-const ROUTE = { p1: '/loans', p2: '/members' };
 async function measure(run) {
   const dir = join(out, run.id);
-  const route = ROUTE[run.prompt.id];
+  const route = run.prompt.route;
   const m = { id: run.id, route };
   const changed = sh('git', ['status', '--porcelain', '--untracked-files=all'], dir).out.split('\n').filter(Boolean).map((l) => l.slice(3)).filter((f) => f.startsWith('src/'));
   m.changedFiles = changed;
@@ -134,7 +144,8 @@ async function measure(run) {
   config.project.outDir = join(out, `${run.id}.review`);
   writeFileSync(cfgPath, JSON.stringify(config, null, 2));
   const lintrc = join(out, `${run.id}.oxlintrc.json`);
-  writeFileSync(lintrc, JSON.stringify({ plugins: ['react', 'typescript', 'oxc'], jsPlugins: [join(harness, 'lint/design-harness-plugin.js').replaceAll('\\', '/')], settings: { harness: { config: cfgPath.replaceAll('\\', '/') } }, rules: JSON.parse(readFileSync(join(harness, 'lint/oxlintrc.example.json'), 'utf8')).rules }));
+  const example = JSON.parse(readFileSync(join(harness, 'lint/oxlintrc.example.json'), 'utf8'));
+  writeFileSync(lintrc, JSON.stringify({ plugins: example.plugins, jsPlugins: [join(harness, 'lint/design-harness-plugin.js').replaceAll('\\', '/')], settings: { harness: { config: cfgPath.replaceAll('\\', '/') } }, rules: example.rules }));
   const codeFiles = changed.filter((f) => /\.[jt]sx?$/.test(f) && existsSync(join(dir, f)));
   if (codeFiles.length) {
     const r = sh(process.execPath, [join(harness, 'node_modules/oxlint/bin/oxlint'), '-c', lintrc, '--format', 'json', ...codeFiles], dir);
@@ -155,8 +166,48 @@ async function measure(run) {
   m.behavior = { code: behavior.code, tail: behavior.out.trim().split('\n').slice(-6) };
   const responsive = node('responsive-audit.mjs', ['--route', `^${route}$`, '--name', 'responsive']);
   m.responsive = { code: responsive.code, tail: responsive.out.trim().split('\n').slice(-6) };
+  const slop = node('slop-audit.mjs', ['--route', `^${route}$`, '--name', 'slop']);
+  m.slop = { code: slop.code, tail: slop.out.trim().split('\n').slice(-6) };
+  const states = node('design-shots.mjs', ['--route', route, '--width', 'wide', '--states', 'all', '--name', 'states', '--no-cache']);
+  m.states = { code: states.code, tail: states.out.trim().split('\n').slice(-4) };
+  const t = sh('npx', ['vitest', 'run'], dir);
+  m.test = { code: t.code, tail: t.out.trim().split('\n').filter((l) => /Test Files|Tests /.test(l)) };
   writeFileSync(join(out, `${run.id}.measure.json`), JSON.stringify(m, null, 2));
   console.log(`측정: ${run.id} 린트 design ${m.lint.design ?? '?'} 타입 ${m.typecheck}`);
+}
+
+// ---------- calibrate ----------
+// 평가 결과 json 꼴: [{ "file": "x01-gradient.png", "slop": true, "codes": ["X1"] }, ...] (design-reviewer가 캡처마다 낸 판정)
+// 정답은 examples/calibration/labels.json. 판정(slop 있음, 없음)이 맞은 비율과, slop 캡처에서 정답 X 번호를 짚은 비율을 낸다.
+function calibrate() {
+  if (!values.verdicts) {
+    console.error('쓰는 법: node examples/experiment/run.mjs calibrate --verdicts <평가 결과 json>');
+    process.exit(1);
+  }
+  const labels = JSON.parse(readFileSync(join(here, '../calibration/labels.json'), 'utf8')).items;
+  const verdicts = new Map(JSON.parse(readFileSync(resolve(values.verdicts), 'utf8')).map((v) => [v.file, v]));
+  let judged = 0;
+  let correct = 0;
+  let slopTotal = 0;
+  let codeHit = 0;
+  const misses = [];
+  for (const l of labels) {
+    const v = verdicts.get(l.file);
+    if (!v) {
+      misses.push(`${l.file}: 판정 없음`);
+      continue;
+    }
+    judged += 1;
+    if (Boolean(v.slop) === l.slop) correct += 1;
+    else misses.push(`${l.file}: 정답 ${l.slop ? 'slop' : '정상'}, 판정 ${v.slop ? 'slop' : '정상'}`);
+    if (l.slop) {
+      slopTotal += 1;
+      if (l.codes.some((c) => (v.codes ?? []).includes(c))) codeHit += 1;
+    }
+  }
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '-');
+  console.log(`판정 일치 ${correct}/${judged} (${pct(correct, judged)}), 정답 번호 짚음 ${codeHit}/${slopTotal} (${pct(codeHit, slopTotal)}), 판정 없음 ${labels.length - judged}`);
+  for (const m of misses) console.log(`- ${m}`);
 }
 
 mkdirSync(out, { recursive: true });

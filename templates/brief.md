@@ -50,6 +50,13 @@
 - 동작 점검: <!-- behavior-audit를 돌릴 화면, 역할 -->
 - 디자인 평가: 조정자가 design-reviewer를 띄운다 / 구현자가 요청한다
 
+## 코드 배치 (코드 파일을 만들 때)
+
+- 따라 할 기능 폴더: <!-- 예: src/features/books/ -->
+- 층별로 만들 파일: <!-- domain(순수 함수와 시험), api, state(훅과 시험), 상수, ui(화면과 시험). rules/architecture.md A1 -->
+- 쓰는 라이브러리 규약: <!-- harness.config.json frontend의 serverState, clientState. rules/architecture.md "라이브러리별 규약" 절 -->
+- 볼 상태(T4): <!-- 불러오는 중, 오류, 0건, 많은 건, 긴 글 중 무엇을 시험이나 캡처로 -->
+
 ## 멈춤 조건
 
 - 팀 규칙과 충돌하거나 새 업무 판단이 필요할 때

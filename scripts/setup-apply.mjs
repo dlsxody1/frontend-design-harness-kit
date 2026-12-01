@@ -8,7 +8,8 @@
 // 답의 꼴(모두 선택, 모르는 칸은 비운다. 비운 칸은 설정 예시의 값을 그대로 둔다)
 //   product: { name, kind, users }          language: 'ko' | 'en' | 'ja'
 //   support: 'desktop' | 'tablet' | 'mobile'
-//   designSystem: { mode: 'existing' | 'tokenize' | 'default', tokensFile }
+//   designSystem: { mode: 'existing' | 'tokenize' | 'default', tokensFile, vendorGlobs: ['src/components/ui/**'], focusStyle: 'existing' | 'harness' }
+//     mode가 existing이면 디자인 시스템 부품 폴더(vendorGlobs, 없으면 components.json에서 찾음)를 모양 규칙의 allow에 넣고, focusStyle이 harness가 아니면 S1 린트를 끈다
 //   table: 'grid' | 'table' | 'both'        detail: 'drawer' | 'modal' | 'page'      paging: 'pages' | 'infinite' | 'all'
 //   density: 'compact' | 'normal' | 'comfortable'   corners: 'small' | 'round' | 'square'   icons: 'meaningful' | 'iconOnlyOk' | 'none'
 //   dateFormat: 'iso-weekday' | 'iso' | 'dots' | 'us'   timeFormat: '24h' | 'ampm'   numbers: 'comma' | 'plain'   relativeDates: 'never' | 'allowed'
@@ -18,6 +19,12 @@
 //   team: { prState: 'ready' | 'draft', merge: 'afterReview' | 'author', source: 'code' | 'design', assumptions: 'issue' | 'ask' }
 //   mobile: { scope: 'none' | 'view' | 'approve' | 'full', when: 'day1' | 'firstScreen', list: 'cards' | 'table', grid: 'form' | 'viewOnly', structureDoc }
 //     scope가 none이 아니면 지원 폭은 휴대폰(375)까지로 올린다. 휴대폰과 태블릿 폭에는 touch: true를 붙인다(rules/mobile.md R9).
+//   frontend: { framework: 'vite' | 'next', seo: true | false, serverState: 'tanstack-query' | 'swr' | 'rtk-query' | 'none',
+//               clientState: 'zustand' | 'jotai' | 'redux-toolkit' | 'context' | 'none', form: 'react-hook-form' | 'none',
+//               reactCompiler: true | false, bundleBudget: { initialKb, chunkKb } }
+//     설정 frontend에 적고(층과 API 클라이언트 목록은 예시 값을 둔다), rules/architecture.md의 라이브러리별 규약에서 고른 항목 아래와
+//     A7(프레임워크), F2(React Compiler)에 팀 합의 줄을 적는다. reactCompiler가 false이면 oxlint 설정에 react-perf 규칙을 warn으로 합친다.
+//     복사할 템플릿(templates/frontend/...) 목록을 출력한다(복사는 하지 않는다).
 //   lint: { apply: true, configPath: '.oxlintrc.json', level: 'warn' | 'error', errorRules: ['no-dashed-border', ...] }
 //     oxlint 설정 파일을 만들거나 하네스 플러그인, settings, design/* 규칙을 합친다. 이미 있는 다른 규칙과 플러그인은 그대로 둔다.
 //     처음에는 level(기본 warn)로 넣고, 첫 실행에서 위반이 0인 규칙을 errorRules로 주어 다시 돌리면 error로 올린다.
@@ -76,7 +83,54 @@ if (support) {
   set('shotWidths', support === 'mobile' ? ['wide', 'phone'] : ['wide', ...(panel ? [panel.name] : [])]);
   set('minTouchTarget', support === 'desktop' ? 24 : 44);
 }
-if (a.designSystem?.tokensFile) set('tokens.file', a.designSystem.tokensFile);
+if (a.designSystem?.tokensFile) {
+  set('tokens.file', a.designSystem.tokensFile);
+  set('lint.no-hardcoded-style.hint', `${a.designSystem.tokensFile}의 토큰(CSS 변수)`);
+}
+// 기존 디자인 시스템이 있는 프로젝트: 그 시스템의 부품 폴더(예: shadcn의 components/ui)가 모양의 정본이다.
+// 하네스의 모양 규칙(포커스, 그림자, 토큰 밖 값, slop 패턴)은 그 폴더에 걸지 않고, 화면 코드에만 건다.
+// 폴더를 답하지 않았으면 shadcn의 components.json에서 찾는다.
+// 별칭(@/components/ui)을 실제 폴더로 푼다. tsconfig(또는 tsconfig.app.json)의 paths를 따르고,
+// 못 찾으면 src/가 있으면 src/, 없으면 루트(src 없는 Next)로 본다
+function resolveAlias(spec) {
+  const m = spec.match(/^([@~#][\w-]*)\/(.*)$/);
+  if (!m) return spec.replace(/^\.\//, '');
+  for (const name of ['tsconfig.json', 'tsconfig.app.json', 'jsconfig.json']) {
+    const p = join(process.cwd(), name);
+    if (!existsSync(p)) continue;
+    try {
+      // tsconfig에는 주석과 끝 쉼표가 있을 수 있다
+      const text = readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:"])\/\/.*$/gm, '$1').replace(/,(\s*[}\]])/g, '$1');
+      const target = JSON.parse(text)?.compilerOptions?.paths?.[`${m[1]}/*`]?.[0];
+      if (typeof target === 'string') return `${target.replace(/^\.\//, '').replace(/\*$/, '')}${m[2]}`.replace(/\/+/g, '/');
+    } catch {
+      continue;
+    }
+  }
+  return `${existsSync(join(process.cwd(), 'src')) ? 'src/' : ''}${m[2]}`;
+}
+const DS_RULES = ['no-heavy-focus-style', 'no-off-token-class', 'no-slop-pattern', 'no-hardcoded-style', 'no-dashed-border', 'no-class-combination', 'no-dot-before-badge'];
+let vendorGlobs = a.designSystem?.vendorGlobs;
+if (!vendorGlobs && a.designSystem?.mode === 'existing') {
+  const cj = join(process.cwd(), 'components.json');
+  if (existsSync(cj)) {
+    try {
+      const ui = JSON.parse(readFileSync(cj, 'utf8'))?.aliases?.ui;
+      if (typeof ui === 'string') vendorGlobs = [`${resolveAlias(ui)}/**`];
+    } catch {
+      console.warn('components.json을 읽지 못해 디자인 시스템 부품 폴더를 찾지 못했다. designSystem.vendorGlobs로 답한다.');
+    }
+  }
+}
+if (vendorGlobs?.length) {
+  set('design.vendorGlobs', vendorGlobs);
+  for (const r of DS_RULES) {
+    const prev = config.lint?.[r]?.allow ?? [];
+    set(`lint.${r}.allow`, [...new Set([...prev, ...vendorGlobs])]);
+  }
+}
+// 기존 디자인 시스템의 포커스 모양(링 두께 등)이 S1의 예(1px 테두리 색)와 다르면 그 시스템을 따른다
+if (a.designSystem?.mode === 'existing' && a.designSystem.focusStyle !== 'harness') set('lint.no-heavy-focus-style.enabled', false);
 const DESIGN = {
   table: { grid: '편집 그리드(칸을 고치고 범위로 다룬다)', table: '읽기 테이블', both: '고치는 표는 그리드, 보기만 하는 목록은 읽기 테이블' },
   detail: { drawer: '목록의 상세는 오른쪽 서랍(표 위를 덮는다)', modal: '상세는 가운데 창', page: '상세는 별도 화면' },
@@ -127,14 +181,51 @@ if (a.mock?.kind) set('tools.mock', a.mock.kind);
 if (a.persona?.method) set('persona', { method: a.persona.method, ...(a.persona.key ? { key: a.persona.key } : {}), roles: a.persona.roles ?? [] });
 if (a.team) set('team', { ...(config.team ?? {}), ...a.team });
 
+// ---------- 프론트 구조(8차) ----------
+const LIB = {
+  serverState: { 'tanstack-query': 'TanStack Query', swr: 'SWR', 'rtk-query': 'RTK Query' },
+  clientState: { zustand: 'Zustand', jotai: 'Jotai', 'redux-toolkit': 'Redux Toolkit', context: 'Context(라이브러리 없음)' },
+  form: { 'react-hook-form': 'React Hook Form', none: '라이브러리 없음' },
+};
+const LIB_SECTION = { serverState: '### 서버 상태', clientState: '### 클라이언트 상태', form: '### 폼' };
+const f = a.frontend;
+if (f) {
+  const fe = { ...(config.frontend ?? {}) };
+  for (const key of ['framework', 'seo', 'serverState', 'clientState', 'form', 'reactCompiler']) if (f[key] !== undefined && f[key] !== '') fe[key] = f[key];
+  // Compiler를 답하지 않았으면 프로젝트에서 찾는다. 예시 값(켬)을 그대로 두면 Compiler를 쓰지 않는 기존 프로젝트에서 메모마다 경고가 난다
+  if (f.reactCompiler === undefined || f.reactCompiler === '') {
+    const pkgPath = join(process.cwd(), 'package.json');
+    let found = false;
+    if (existsSync(pkgPath)) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+        found = Boolean({ ...pkg.dependencies, ...pkg.devDependencies }['babel-plugin-react-compiler']);
+      } catch {
+        console.warn('package.json을 읽지 못해 React Compiler 사용 여부를 찾지 못했다. frontend.reactCompiler로 답한다.');
+      }
+    }
+    fe.reactCompiler = found;
+  }
+  fe.bundleBudget = { ...(fe.bundleBudget ?? {}), ...(f.bundleBudget ?? {}) };
+  // Next는 빌드 결과가 .next에 있다(bundle-budget)
+  if (fe.framework === 'next' && (!fe.bundleBudget.dir || fe.bundleBudget.dir === 'dist')) fe.bundleBudget.dir = '.next';
+  if (fe.framework === 'vite' && fe.bundleBudget.dir === '.next') fe.bundleBudget.dir = 'dist';
+  set('frontend', fe);
+}
+
 // ---------- 규칙의 팀 합의 자리 ----------
 const MARK = '- 이 팀의 합의:';
+// Windows 작업 트리는 CRLF일 수 있다(core.autocrlf). 읽을 때 \r을 떼고, 쓸 때 원래 줄 끝을 지킨다
+const eolOf = (path) => (readFileSync(path, 'utf8').includes('\r\n') ? '\r\n' : '\n');
 const notes = {};
 if (a.table || a.paging) notes['behavior.md:M2'] = [a.table && DESIGN.table[a.table], a.paging && DESIGN.paging[a.paging]].filter(Boolean).join('. ');
 if (a.dateFormat) notes['wording.md:W1'] = `날짜는 ${config.dateFormat.display}, 시각을 붙이면 ${config.dateFormat.displayWithTime}${a.relativeDates === 'allowed' ? '. 상대 표기를 허용한다' : '. 상대 표기를 쓰지 않는다'}`;
 if (a.team?.assumptions || a.team?.prState) notes['workflow.md:P8'] = [a.team.assumptions && (a.team.assumptions === 'issue' ? '가정은 이슈 본문에 기본값과 결정자를 적고 진행한다' : '가정은 진행 전에 결정자에게 먼저 묻는다'), a.team.prState && (a.team.prState === 'ready' ? 'PR은 Ready로 연다' : 'PR은 초안으로 연다')].filter(Boolean).join('. ');
 if (a.team?.merge) notes['workflow.md:P9'] = a.team.merge === 'afterReview' ? '머지는 자동 리뷰와 사람 리뷰가 끝난 뒤 사람이 한다' : '머지는 자동 리뷰가 끝난 뒤 작성자가 한다';
 if (a.mobile) notes['mobile.md:R1'] = Object.keys(MOBILE).filter((k) => a.mobile[k]).map((k) => MOBILE[k][a.mobile[k]]).join('. ');
+if (f?.framework) notes['architecture.md:A7'] = f.framework === 'next' ? `프레임워크는 Next.js(App Router)다${f.seo ? '. 검색 노출이 필요하다(rules/seo.md 적용)' : '. 서버 미들웨어가 필요해서 골랐다'}` : '프레임워크는 React(Vite)다. 검색 노출과 서버 미들웨어가 필요하지 않다';
+if (a.designSystem?.mode === 'existing' && a.designSystem.focusStyle !== 'harness') notes['appearance.md:S1'] = `기존 디자인 시스템의 포커스와 선택 모양을 따른다${vendorGlobs?.length ? `. 디자인 시스템 부품(${vendorGlobs.join(', ')})에는 하네스의 모양 규칙을 걸지 않는다` : ''}`;
+if (f && typeof config.frontend?.reactCompiler === 'boolean') notes['performance.md:F2'] = config.frontend.reactCompiler ? 'React Compiler를 쓴다. 수동 메모는 측정 근거와 // memo: 주석이 있을 때만' : 'React Compiler를 쓰지 않는다. memo 자식에 넘기는 값과 비싼 계산만 메모한다(react-perf 객체와 배열 규칙 warn)';
 if (a.team?.source) notes['workflow.md:P10'] = a.team.source === 'code' ? '코드가 화면의 정본이다. 디자인 파일은 대표 화면만 코드에 맞춘다' : '디자인 파일이 화면의 정본이다. 코드는 디자인 파일에 맞춘다';
 
 const rulesWritten = [];
@@ -142,7 +233,8 @@ for (const [where, text] of Object.entries(notes)) {
   const [file, id] = where.split(':');
   const path = join(harnessRoot, 'rules', file);
   if (!existsSync(path)) continue;
-  const lines = readFileSync(path, 'utf8').split('\n');
+  const eol = eolOf(path);
+  const lines = readFileSync(path, 'utf8').split(/\r?\n/);
   const start = lines.findIndex((l) => l.startsWith(`## ${id}.`));
   if (start < 0) continue;
   let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
@@ -155,8 +247,35 @@ for (const [where, text] of Object.entries(notes)) {
     while (at > start + 1 && lines[at - 1].trim() === '') at--;
     lines.splice(at, 0, line);
   }
-  if (!values['dry-run']) writeFileSync(path, lines.join('\n'));
+  if (!values['dry-run']) writeFileSync(path, lines.join(eol));
   rulesWritten.push(`${id}: ${text}`);
+}
+
+// 라이브러리별 규약(rules/architecture.md): 고른 라이브러리 항목 아래에 합의 줄을 단다. 다시 돌리면 앞선 줄을 지우고 다시 단다
+if (f) {
+  const path = join(harnessRoot, 'rules', 'architecture.md');
+  if (existsSync(path)) {
+    const eol = eolOf(path);
+    const lines = readFileSync(path, 'utf8').split(/\r?\n/);
+    const start = lines.findIndex((l) => l.startsWith('## 라이브러리별 규약'));
+    if (start >= 0) {
+      const SUB = `  ${MARK}`;
+      for (let i = lines.length - 1; i > start; i--) if (lines[i].startsWith(SUB)) lines.splice(i, 1);
+      for (const key of Object.keys(LIB)) {
+        const label = LIB[key][f[key]];
+        if (!label) continue;
+        const sec = lines.findIndex((l, i) => i > start && l.startsWith(LIB_SECTION[key]));
+        if (sec < 0) continue;
+        const item = lines.findIndex((l, i) => i > sec && l.startsWith(`- **${label}**`));
+        if (item < 0) continue;
+        let end = item + 1;
+        while (end < lines.length && lines[end].startsWith('  ')) end++;
+        lines.splice(end, 0, `${SUB} 이 프로젝트의 선택: ${label} (${today}, harness-setup)`);
+        rulesWritten.push(`${LIB_SECTION[key].replace('### ', '')}: ${label}`);
+      }
+      if (!values['dry-run']) writeFileSync(path, lines.join(eol));
+    }
+  }
 }
 
 // ---------- 린트 설정(oxlint) ----------
@@ -173,7 +292,7 @@ if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
     } catch {
       lintReport.push(`${rcPath}을 JSON으로 읽지 못해(주석이 있을 수 있다) 고치지 않았다. lint/oxlintrc.example.json의 jsPlugins, settings, rules를 손으로 합친다.`);
     }
-  } else rc = { $schema: './node_modules/oxlint/configuration_schema.json', plugins: example.plugins, rules: {} };
+  } else rc = { $schema: './node_modules/oxlint/configuration_schema.json', rules: {} };
   if (rc) {
     const rcDir = dirname(rcPath);
     const pluginRel = toPosix(relative(rcDir, join(harnessRoot, 'lint/design-harness-plugin.js')));
@@ -183,11 +302,21 @@ if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
     rc.rules = { ...rc.rules };
     const level = a.lint.level ?? 'warn';
     const errorRules = new Set(a.lint.errorRules ?? []);
+    // 예시의 내장 플러그인(react, import 등)과 내장 규칙도 합친다. 팀이 이미 정한 값은 그대로 둔다
+    // oxlint는 plugins를 적으면 기본 묶음을 덮어쓴다. 원래 키가 없던 설정이면 기본 묶음(typescript, unicorn, oxc)을 먼저 넣어 꺼지지 않게 한다
+    rc.plugins = [...new Set([...(rc.plugins ?? ['typescript', 'unicorn', 'oxc']), ...(example.plugins ?? [])])];
+    const compilerOff = (f?.reactCompiler ?? config.frontend?.reactCompiler) === false;
     for (const [name, exampleLevel] of Object.entries(example.rules)) {
-      if (!name.startsWith('design/')) continue;
-      const short = name.slice('design/'.length);
-      if (errorRules.has(short)) rc.rules[name] = 'error';
-      else if (rc.rules[name] === undefined) rc.rules[name] = exampleLevel === 'warn' ? 'warn' : level;
+      if (name.startsWith('react-perf/') && !compilerOff) continue;
+      const short = name.startsWith('design/') ? name.slice('design/'.length) : null;
+      if (short && errorRules.has(short)) rc.rules[name] = 'error';
+      else if (rc.rules[name] === undefined) rc.rules[name] = exampleLevel === 'warn' || exampleLevel === 'off' ? exampleLevel : level;
+    }
+    // React Compiler를 쓰지 않으면 렌더마다 새로 만든 값을 자식에 넘기는 것을 알린다(rules/performance.md F2)
+    if (compilerOff) {
+      rc.plugins = [...new Set([...rc.plugins, 'react-perf'])];
+      // 함수와 JSX를 prop으로 넘기는 규칙은 흔한 React 코드에 모두 걸려 잡음이 커서 넣지 않는다(기존 프로젝트 시험에서 161건)
+      for (const name of ['react-perf/jsx-no-new-object-as-prop', 'react-perf/jsx-no-new-array-as-prop']) if (rc.rules[name] === undefined) rc.rules[name] = 'warn';
     }
     if (!values['dry-run']) writeFileSync(rcPath, `${JSON.stringify(rc, null, 2)}\n`);
     const designRules = Object.entries(rc.rules).filter(([n]) => n.startsWith('design/'));
@@ -204,10 +333,19 @@ if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
   lintReport.push('ESLint: eslint.config에 `import design from "./design-harness/lint/design-harness-plugin.js"`와 `plugins: { design }`, lint/oxlintrc.example.json의 design/* 규칙을 손으로 넣는다(하네스는 oxlint로만 시험했다).');
 }
 
+// 복사할 템플릿(templates/frontend). 복사는 사람이나 harness-setup 스킬이 한다
+const templates = [];
+if (f) {
+  const fe = config.frontend ?? {};
+  const rels = [`templates/frontend/${fe.framework ?? 'vite'}`, fe.serverState && fe.serverState !== 'none' && `templates/frontend/state/${fe.serverState}`, fe.clientState && fe.clientState !== 'none' && `templates/frontend/state/${fe.clientState}`, 'templates/frontend/test-utils'].filter(Boolean);
+  for (const rel of rels) templates.push(`${rel}${existsSync(join(harnessRoot, rel)) ? '' : ' (하네스에 아직 없음)'}`);
+}
+
 config.setup = { completed: today, by: 'harness-setup', answered: Object.keys(a) };
 if (!values['dry-run']) writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
 console.log(`설정: ${relative(process.cwd(), configPath) || configPath}${values['dry-run'] ? ' (dry-run, 쓰지 않음)' : ''}`);
 console.log(`적은 키: ${[...new Set(written.map((w) => w.split('.')[0]))].join(', ') || '없음'}`);
 console.log(`규칙에 적은 팀 합의: ${rulesWritten.length ? `\n  ${rulesWritten.join('\n  ')}` : '없음'}`);
 if (lintReport.length) console.log(`린트:\n  ${lintReport.join('\n  ')}`);
+if (templates.length) console.log(`복사할 템플릿(design-harness/ 아래):\n  ${templates.join('\n  ')}`);
 console.log(`setup.completed = ${today}. 다음부터 harness-setup은 다시 묻지 않는다(다시 하려면 이 키를 지우거나 "다시 설정"을 요청한다).`);

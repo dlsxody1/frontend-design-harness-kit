@@ -51,11 +51,21 @@ export function classify(file, config = {}) {
   if (config.tokens?.file && file === config.tokens.file) return 'tokens';
   if (config.routes?.fromFile?.path && file === config.routes.fromFile.path) return 'routes';
   if (/\.(css|scss|less)$/.test(file)) return 'style';
+  // 빌드에 닿는 설정(rules/performance.md F4)과 하네스 설정
+  if (/(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|(vite|vitest|next)\.config\.[cm]?[jt]s|tsconfig[^/]*\.json)$/.test(file)) return 'build';
+  if (/(^|\/)(harness\.config\.json|\.oxlintrc\.json)$/.test(file)) return 'config';
+  // 훅과 서버 상태 쿼리(rules/architecture.md A1 state 층). 화면 glob보다 먼저 본다
+  if (/(^|\/)(use[A-Z][^/]*|queries)\.[cm]?[jt]sx?$/.test(file)) return 'hook';
   if (matchAny(p.screenGlobs, file)) return 'screen';
   if (matchAny(p.sharedComponentGlobs, file)) return 'shared';
-  if (/(^|\/)(package\.json|package-lock\.json|vite\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|harness\.config\.json|\.oxlintrc\.json)$/.test(file)) return 'config';
   if (/\.[cm]?[jt]sx?$/.test(file) && (!p.srcDir || file.startsWith(`${p.srcDir}/`))) return 'logic';
   return 'other';
+}
+
+// 설정 frontend.layers(rules/architecture.md A1)에서 파일의 층 이름. 맞는 층이 없으면 null
+export function layerOf(file, config = {}) {
+  for (const layer of config.frontend?.layers ?? []) if (matchAny(layer.files, file)) return layer.name;
+  return null;
 }
 
 // 문구만 바뀌었는가: 지운 줄과 더한 줄에서 따옴표 안 글자와 JSX 글을 지우면 둘이 같다.

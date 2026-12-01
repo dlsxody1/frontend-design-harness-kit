@@ -19,6 +19,128 @@
     "checklist": "design-harness/checklist/ui-checklist.md",
     "outDir": ".design-review"
   },
+  "frontend": {
+    "$comment": "harness-setup 8차가 채운다. 코드 구조, 성능, 시험 규칙(rules/architecture.md, performance.md, testing.md)과 구조 린트가 읽는다. framework: vite | next. seo: 검색 노출이 필요하면 true(rules/seo.md). serverState: tanstack-query | swr | rtk-query | none. clientState: zustand | jotai | redux-toolkit | context | none. form: react-hook-form | none. layers: 층과 가져와도 되는 층(A1). 위에서부터 처음 맞는 층을 쓴다(기능 폴더의 api.ts와 use*.ts가 domain의 src/features/*/*.ts보다 먼저 맞도록 api, state, domain, ui 순서). bundleBudget: gzip KB 상한(F4).",
+    "framework": "vite",
+    "seo": false,
+    "serverState": "tanstack-query",
+    "clientState": "none",
+    "form": "none",
+    "reactCompiler": null,
+    "apiClients": [
+      "axios",
+      "ky",
+      "ofetch"
+    ],
+    "layers": [
+      {
+        "name": "api",
+        "files": [
+          "src/api/**",
+          "api/**",
+          "src/features/*/api.ts",
+          "features/*/api.ts",
+          "src/features/*/api/**",
+          "features/*/api/**",
+          "src/features/*/data.ts",
+          "features/*/data.ts"
+        ],
+        "mayImport": [
+          "domain",
+          "api"
+        ]
+      },
+      {
+        "name": "state",
+        "files": [
+          "src/hooks/**",
+          "hooks/**",
+          "src/stores/**",
+          "stores/**",
+          "src/features/*/use*.ts",
+          "features/*/use*.ts",
+          "src/features/*/hooks.ts",
+          "features/*/hooks.ts",
+          "src/features/*/hooks/**",
+          "features/*/hooks/**",
+          "src/features/*/queries.ts",
+          "features/*/queries.ts",
+          "src/features/*/store.ts",
+          "features/*/store.ts",
+          "src/features/*/stores/**",
+          "features/*/stores/**"
+        ],
+        "mayImport": [
+          "domain",
+          "api",
+          "state"
+        ]
+      },
+      {
+        "name": "shared",
+        "files": [
+          "src/lib/**",
+          "lib/**",
+          "src/utils/**",
+          "utils/**"
+        ],
+        "mayImport": [
+          "domain",
+          "api",
+          "state",
+          "ui",
+          "shared"
+        ]
+      },
+      {
+        "name": "domain",
+        "files": [
+          "src/domain/**",
+          "domain/**",
+          "src/features/*/domain/**",
+          "features/*/domain/**",
+          "src/features/*/*.ts",
+          "features/*/*.ts",
+          "src/constants/**",
+          "constants/**"
+        ],
+        "mayImport": [
+          "domain"
+        ],
+        "forbidPackages": [
+          "react",
+          "react-dom"
+        ]
+      },
+      {
+        "name": "ui",
+        "files": [
+          "src/components/**",
+          "components/**",
+          "src/pages/**",
+          "pages/**",
+          "src/routes/**",
+          "routes/**",
+          "src/app/**",
+          "app/**",
+          "src/features/*/*.tsx",
+          "features/*/*.tsx",
+          "src/features/*/components/**",
+          "features/*/components/**"
+        ],
+        "mayImport": [
+          "domain",
+          "state",
+          "ui"
+        ]
+      }
+    ],
+    "bundleBudget": {
+      "dir": "dist",
+      "initialKb": 180,
+      "chunkKb": 120
+    }
+  },
   "commands": {
     "$comment": "plan-checks가 점검 명령에 쓴다. 바뀐 파일은 lint 뒤에 붙는다.",
     "lint": "npx oxlint",
@@ -80,6 +202,8 @@
   },
   "selectors": {
     "main": "main",
+    "busy": "[aria-busy=true]",
+    "primaryButton": "",
     "floating": "[data-overlay][data-open],[role=menu],[role=listbox],[role=dialog]:not([aria-modal=true])",
     "floatingTrigger": "[aria-haspopup]:not([aria-haspopup=false])",
     "dialog": "[role=dialog][aria-modal=true]",
@@ -157,6 +281,47 @@
     "wide",
     "panel"
   ],
+  "states": {
+    "$comment": "캡처는 불러오는 중 표시(selectors.busy, 기본 [aria-busy=\"true\"])가 사라질 때까지 기다린다. loading 상태만 기다리지 않는다",
+    "$comment": "데이터 상태 행렬(rules/testing.md T4). 목 핸들러가 주소의 param 값으로 시나리오를 고른다. design-shots --states가 시나리오마다 찍는다.",
+    "param": "mockState",
+    "list": [
+      "loading",
+      "error",
+      "empty",
+      "many",
+      "long"
+    ]
+  },
+  "slop": {
+    "$comment": "slop-audit의 기준(rules/anti-patterns.md). 화면 하나에서 이 값을 넘으면 실패. colors: tokens면 tokens.file의 --color-* 밖 색을 센다(none이면 세지 않는다). gallery: 기준 화면 캡처 경로(구현 브리프와 평가자에게 준다).",
+    "maxFontSizes": 7,
+    "maxFontWeights": 3,
+    "maxRadii": 4,
+    "maxShadowed": 6,
+    "maxCardDepth": 1,
+    "accentBorderPx": 3,
+    "maxIconLabelRatio": 0.5,
+    "maxCenteredBlocks": 2,
+    "colors": "tokens",
+    "gallery": []
+  },
+  "visualDiff": {
+    "$comment": "요청 밖 모양 변경 관문(rules/workflow.md P3). 바뀐 경로 밖 캡처의 다른 픽셀 비율이 threshold를 넘으면 실패. baseline: 기준 캡처 폴더(visual-diff --save-baseline이 만든다).",
+    "threshold": 0.002,
+    "baseline": ".design-review/baseline"
+  },
+  "seo": {
+    "$comment": "frontend.seo가 true일 때 seo-audit의 기준(rules/seo.md). title과 description 글자 수 [최소, 최대].",
+    "title": [
+      10,
+      60
+    ],
+    "description": [
+      50,
+      160
+    ]
+  },
   "minTouchTarget": 44,
   "dateFormat": {
     "display": "YYYY-MM-DD (ddd)",

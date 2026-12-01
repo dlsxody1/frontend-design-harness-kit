@@ -1,0 +1,51 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "react",
+    "typescript",
+    "oxc",
+    "import"
+  ],
+  "jsPlugins": [
+    "../../lint/design-harness-plugin.js"
+  ],
+  "settings": {
+    "harness": {
+      "config": "harness.config.json"
+    }
+  },
+  "rules": {
+    "design/no-fixed-content-width": "error",
+    "design/no-dashed-border": "error",
+    "design/no-heavy-focus-style": "error",
+    "design/no-dot-before-badge": "error",
+    "design/no-direct-document-listener": "error",
+    "design/no-raw-aria-modal": "error",
+    "design/no-relative-date": "error",
+    "design/no-hardcoded-style": "error",
+    "design/no-bulk-label": "warn",
+    "design/no-class-combination": "error",
+    "design/no-date-field-in-popover": "warn",
+    "design/no-raw-viewport-check": "warn",
+    "design/layer-imports": "error",
+    "design/no-fetch-in-component": "error",
+    "design/no-effect-derived-state": "warn",
+    "design/no-server-state-copy": "error",
+    "design/no-inline-constant-map": "warn",
+    "design/no-render-recreated-config": "warn",
+    "design/no-manual-memo": "warn",
+    "design/client-boundary": "error",
+    "design/no-off-token-class": "error",
+    "design/no-slop-pattern": "error",
+    "design/no-slop-copy": "error",
+    "design/no-placeholder-asset": "error",
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "warn",
+    "react/no-array-index-key": "error",
+    "react/jsx-no-constructed-context-values": "error",
+    "import/no-cycle": "error",
+    "typescript/no-explicit-any": "error",
+    "no-console": "warn",
+    "no-unused-vars": "error"
+  }
+}

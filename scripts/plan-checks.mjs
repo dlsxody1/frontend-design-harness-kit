@@ -4,7 +4,11 @@
 //   화면 하나        → 린트, 타입 검사, 그 화면만 캡처, 반응형, (떠 있는 창이나 덮는 창을 쓰면) 동작 점검, 그 화면만 디자인 평가
 //   공용 부품        → 같은 종류 전수 목록, 쓰는 화면 모두의 동작 점검과 캡처, 코드 리뷰
 //   토큰과 전역 CSS  → 모든 화면 캡처, 반응형, 디자인 평가
-//   업무 규칙, 상태  → 린트, 타입 검사, 시험, 코드 리뷰
+//   업무 규칙, 상태  → 린트, 타입 검사, 시험, 코드 리뷰, 구조와 시험 규칙(A, T)
+//   훅과 쿼리        → 위와 같고 다시 그리기와 캐시 규칙(F1, F2, F5)
+//   빌드 설정        → 빌드, 번들 예산(F4), 시험
+//   화면과 공용 부품 → 위의 화면 점검에 디자인 안티패턴 측정(slop-audit), 요청 밖 모양 변경(visual-diff)
+//   검색 노출        → frontend.seo이면 Next 경로의 page, layout, lib/seo가 바뀔 때 seo-audit(G)
 //   문서만           → 점검 없음
 // 같은 커밋과 같은 바뀜에서 이미 찍은 화면은 "캐시"로 적는다(design-shots가 다시 찍지 않고 재사용한다).
 //
@@ -16,7 +20,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { changedFiles, classify, diffOf, familiesOf, isCopyOnly, routesForScreen, screensUsing, workingStateKey } from './lib/changes.mjs';
+import { changedFiles, classify, diffOf, familiesOf, isCopyOnly, layerOf, routesForScreen, screensUsing, workingStateKey } from './lib/changes.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -60,7 +64,8 @@ function readRules() {
   if (!existsSync(dir)) return rules;
   for (const name of readdirSync(dir).filter((n) => n.endsWith('.md') && n !== 'README.md')) {
     let current = null;
-    for (const line of readFileSync(join(dir, name), 'utf8').split('\n')) {
+    // Windows 작업 트리는 CRLF일 수 있다(core.autocrlf). \r이 남으면 머리 정규식이 맞지 않는다
+    for (const line of readFileSync(join(dir, name), 'utf8').split(/\r?\n/)) {
       const h = line.match(/^## ([A-Z]\d+)\. (.+)$/);
       if (h) {
         current = { id: h[1], title: h[2], file: `rules/${name}`, machine: null };
@@ -72,6 +77,14 @@ function readRules() {
 }
 const rules = readRules();
 const ruleLetters = new Set();
+// 글자 전체가 아니라 번호 몇 개만 넣을 때(A, F, T는 파일 층에 따라 다르다)
+const ruleIds = new Set();
+const addIds = (...ids) => ids.forEach((id) => ruleIds.add(id));
+// 번호 머리가 없는 표 꼴 문서(rules/anti-patterns.md)는 문서째 브리프에 넣는다
+const extraBrief = new Map();
+const frontend = config.frontend ?? {};
+const isNextRoute = (file) => frontend.framework === 'next' && /(^|\/)app\//.test(file);
+const SEO_FILE = /(^|\/)app\/(.*\/)?(page|layout)\.[cm]?[jt]sx?$|(^|\/)app\/(sitemap|robots)\.[cm]?[jt]s$|(^|\/)lib\/seo\.[cm]?[jt]s$/;
 
 // ---------- 점검 고르기 ----------
 const steps = [];
@@ -83,7 +96,9 @@ const add = (step) => {
   } else steps.push({ ...step, why: [...step.why] });
 };
 const allRoutes = (config.routes?.list ?? []).map((r) => r.path);
-const codeFiles = items.filter((i) => ['routes', 'screen', 'shared', 'logic', 'copy', 'tokens', 'style', 'test', 'story'].includes(i.kind) && i.status !== 'D').map((i) => i.path);
+const codeFiles = items.filter((i) => ['routes', 'screen', 'shared', 'logic', 'hook', 'copy', 'tokens', 'style', 'test', 'story'].includes(i.kind) && i.status !== 'D').map((i) => i.path);
+const slopRoutes = new Set();
+let antiPatterns = false;
 const unknownScreens = [];
 const screenRoutes = new Set();
 const behaviorRoutes = new Set();
@@ -107,16 +122,22 @@ for (const it of items) {
       break;
     case 'screen': {
       ['M', 'L', 'S', 'W'].forEach((l) => ruleLetters.add(l));
+      addIds('A3', 'A4', 'F1', 'F2', 'F3');
+      if (isNextRoute(it.path)) addIds('A7');
+      antiPatterns = true;
       add({ id: 'lint', what: '린트', why: [`화면: ${it.path}`] });
       add({ id: 'typecheck', what: '타입 검사', why: [`화면: ${it.path}`] });
       const routes = routesForScreen(it.path, config, cwd);
       if (routes.length === 0) unknownScreens.push(it.path);
       routes.forEach((r) => screenRoutes.add(r));
+      routes.forEach((r) => slopRoutes.add(r));
       if (usesFloatingOrDialog(it.path)) routes.forEach((r) => behaviorRoutes.add(r));
       break;
     }
     case 'shared': {
       ['C', 'M', 'S'].forEach((l) => ruleLetters.add(l));
+      addIds('A3', 'F1', 'F2', 'F3', 'T1');
+      antiPatterns = true;
       add({ id: 'lint', what: '린트', why: [`공용 부품: ${it.path}`] });
       add({ id: 'typecheck', what: '타입 검사', why: [`공용 부품: ${it.path}`] });
       add({ id: 'test', what: '시험', why: [`공용 부품: ${it.path}`] });
@@ -128,6 +149,7 @@ for (const it of items) {
       const wide = fams.some((f) => f.name === '떠 있는 창' || f.name === '덮는 창');
       (wide ? allRoutes : routes).forEach((r) => behaviorRoutes.add(r));
       (routes.length ? routes : allRoutes.slice(0, 1)).forEach((r) => screenRoutes.add(r));
+      (routes.length ? routes : allRoutes.slice(0, 1)).forEach((r) => slopRoutes.add(r));
       add({ id: 'code-review', what: '코드 리뷰(요청 밖 변경, 전수 누락)', why: [`공용 부품: ${it.path}`] });
       break;
     }
@@ -137,16 +159,38 @@ for (const it of items) {
       add({ id: 'lint', what: '린트', why: [`토큰이나 전역 스타일: ${it.path}`] });
       add({ id: 'build', what: '빌드', why: [`토큰이나 전역 스타일: ${it.path}`] });
       allRoutes.forEach((r) => screenRoutes.add(r));
+      allRoutes.forEach((r) => slopRoutes.add(r));
+      antiPatterns = true;
       break;
     case 'routes':
       add({ id: 'lint', what: '린트', why: [`화면 경로 목록: ${it.path}`] });
       add({ id: 'typecheck', what: '타입 검사', why: [`화면 경로 목록: ${it.path}`] });
       break;
-    case 'logic':
+    case 'logic': {
+      // 층(rules/architecture.md A1)에 따라 붙일 규칙이 다르다. 층을 모르면 순수 함수와 상수 규칙을 넣는다
+      const layer = layerOf(it.path, config);
+      if (layer === 'api') addIds('A1', 'A3', 'A5', 'T1', 'T3');
+      else if (layer === 'state') addIds('A1', 'A2', 'A5', 'A6', 'F1', 'F2', 'F5', 'T1', 'T2');
+      else addIds('A1', 'A2', 'A4', 'T1', 'T2');
+      if (isNextRoute(it.path)) addIds('A7');
       add({ id: 'lint', what: '린트', why: [`업무 규칙이나 상태: ${it.path}`] });
       add({ id: 'typecheck', what: '타입 검사', why: [`업무 규칙이나 상태: ${it.path}`] });
       add({ id: 'test', what: '시험', why: [`업무 규칙이나 상태: ${it.path}`] });
       add({ id: 'code-review', what: '코드 리뷰(업무 규칙, 서버 계약, 상태)', why: [`업무 규칙이나 상태: ${it.path}`] });
+      break;
+    }
+    case 'hook':
+      addIds('A1', 'A2', 'A5', 'A6', 'F1', 'F2', 'F5', 'T1', 'T2');
+      add({ id: 'lint', what: '린트', why: [`훅이나 쿼리: ${it.path}`] });
+      add({ id: 'typecheck', what: '타입 검사', why: [`훅이나 쿼리: ${it.path}`] });
+      add({ id: 'test', what: '시험', why: [`훅이나 쿼리: ${it.path}`] });
+      add({ id: 'code-review', what: '코드 리뷰(상태 자리, 효과, 캐시)', why: [`훅이나 쿼리: ${it.path}`] });
+      break;
+    case 'build':
+      addIds('F4');
+      add({ id: 'build', what: '빌드', why: [`빌드 설정: ${it.path}`] });
+      add({ id: 'bundle', what: '번들 예산(rules/performance.md F4)', why: [`빌드 설정: ${it.path}`] });
+      add({ id: 'test', what: '시험', why: [`빌드 설정: ${it.path}`] });
       break;
     case 'test':
     case 'story':
@@ -160,6 +204,14 @@ for (const it of items) {
       break;
   }
 }
+
+// 검색 노출(rules/seo.md): frontend.seo인 프로젝트에서 경로의 메타를 만드는 파일이 바뀌면
+const seoFiles = items.filter((i) => i.status !== 'D' && SEO_FILE.test(i.path));
+if (frontend.seo && seoFiles.length) {
+  ruleLetters.add('G');
+  add({ id: 'seo', what: '검색 노출 점검(메타, h1, JSON-LD, robots, sitemap)', why: seoFiles.map((i) => `메타를 만드는 파일: ${i.path}`) });
+}
+if (antiPatterns) extraBrief.set('X', { id: 'X', title: '디자인 안티패턴 대체표(기본값 대신 쓸 것)', file: 'rules/anti-patterns.md' });
 
 // 캐시: 같은 작업 상태(커밋과 바뀜)에서 이미 찍은 화면
 const state = workingStateKey(cwd);
@@ -178,6 +230,10 @@ if (screenRoutes.size) {
   add({ id: 'responsive', what: '반응형 점검', why: ['배치가 바뀔 수 있음'], targets: routes });
   add({ id: 'design-review', what: '디자인 평가(바뀐 화면만, 칸마다 스킬 한 번)', why: ['화면이 바뀜'], targets: routes });
 }
+if (slopRoutes.size) add({ id: 'slop', what: '디자인 안티패턴 측정(rules/anti-patterns.md)', why: ['화면이나 공용 부품, 토큰이 바뀜'], targets: [...slopRoutes] });
+// 요청 밖 모양 변경: 바뀐 화면 밖의 화면이 같은지 본다. 토큰처럼 모든 화면이 바뀌는 변경에는 두지 않는다
+const untouched = allRoutes.filter((r) => !screenRoutes.has(r));
+if (screenRoutes.size && untouched.length && !items.some((i) => ['tokens', 'style'].includes(i.kind) && i.status !== 'D')) add({ id: 'visual-diff', what: '요청 밖 모양 변경(바뀐 화면 밖 캡처를 기준과 견줌, rules/workflow.md P3)', why: ['화면이나 공용 부품이 바뀜'], targets: untouched, changed: [...screenRoutes] });
 if (behaviorRoutes.size) add({ id: 'behavior', what: '동작 점검(떠 있는 창, 덮는 창, 검색 칸)', why: ['떠 있는 창이나 덮는 창을 쓰는 화면이나 부품이 바뀜'], targets: [...behaviorRoutes] });
 // 모바일 구조(rules/mobile.md): 휴대폰에서 쓰는 제품이면 화면과 공용 부품에 R 규칙을 붙이고, 구조 바꿈 표가 없으면 그것부터 만들게 한다
 const mobileOn = (config.mobile?.scope && config.mobile.scope !== 'none') || (config.widths ?? []).some((w) => w.touch);
@@ -204,6 +260,27 @@ for (const s of steps) {
     case 'build':
       s.command = cmd.build ?? cmd.typecheck;
       s.agent = 'test-runner';
+      break;
+    case 'bundle':
+      s.command = `node ${H}/scripts/bundle-budget.mjs`;
+      s.agent = 'test-runner';
+      s.note = '빌드 뒤에 돌린다. 새 의존성을 더했으면 전후 크기를 보고에 적는다.';
+      break;
+    case 'slop':
+      s.command = `node ${H}/scripts/slop-audit.mjs --route ${ROUTE_RE(s.targets)}`;
+      s.agent = 'test-runner';
+      break;
+    case 'visual-diff': {
+      const out = config.project?.outDir ?? '.design-review';
+      s.command = [`node ${H}/scripts/design-shots.mjs ${s.targets.map((r) => `--route ${r}`).join(' ')} --name after`, `node ${H}/scripts/visual-diff.mjs --current ${out}/after ${s.changed.map((r) => `--changed ${r}`).join(' ')}`].join('\n');
+      s.agent = 'test-runner';
+      s.note = `기준이 없으면 작업 전 커밋에서 같은 경로를 --name before로 찍고 visual-diff --save-baseline --current ${out}/before로 저장한다.`;
+      break;
+    }
+    case 'seo':
+      s.command = `node ${H}/scripts/seo-audit.mjs`;
+      s.agent = 'test-runner';
+      s.note = 'Next 메타는 서버가 그린다. 운영 빌드(next build && next start)에서 재는 것이 정확하다.';
       break;
     case 'test':
       s.command = cmd.test;
@@ -240,10 +317,10 @@ for (const s of steps) {
   }
 }
 
-const ORDER = ['mobile-structure', 'lint', 'typecheck', 'build', 'test', 'inventory', 'shots', 'responsive', 'behavior', 'design-review', 'code-review'];
+const ORDER = ['mobile-structure', 'lint', 'typecheck', 'build', 'bundle', 'test', 'inventory', 'shots', 'responsive', 'slop', 'visual-diff', 'behavior', 'seo', 'design-review', 'code-review'];
 steps.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
-const level = items.every((i) => ['docs', 'other'].includes(i.kind))
+const level = steps.length === 0
   ? '점검 없음'
   : items.some((i) => ['tokens', 'style'].includes(i.kind))
     ? '전체'
@@ -251,14 +328,19 @@ const level = items.every((i) => ['docs', 'other'].includes(i.kind))
       ? '공용 부품'
       : items.some((i) => i.kind === 'screen')
         ? '화면'
-        : items.some((i) => i.kind === 'logic')
+        : items.some((i) => ['logic', 'hook'].includes(i.kind))
           ? '업무 규칙'
-          : items.some((i) => i.kind === 'copy')
-            ? '문구만'
-            : '시험만';
+          : items.some((i) => i.kind === 'build')
+            ? '빌드 설정'
+            : items.some((i) => i.kind === 'copy')
+              ? '문구만'
+              : steps.some((s) => s.id === 'seo') && items.every((i) => ['docs', 'other'].includes(i.kind))
+                ? '검색 노출'
+                : '시험만';
 
-const briefRules = rules.filter((r) => ruleLetters.has(r.id[0]) && !r.machine);
-const machineRules = rules.filter((r) => ruleLetters.has(r.id[0]) && r.machine);
+const wanted = (r) => ruleLetters.has(r.id[0]) || ruleIds.has(r.id);
+const briefRules = [...rules.filter((r) => wanted(r) && !r.machine), ...extraBrief.values()];
+const machineRules = rules.filter((r) => wanted(r) && r.machine);
 const plan = {
   base: values.files?.length ? '(미리 보기: --files)' : values.base,
   state: state ? { head: state.head.slice(0, 12), key: state.key } : null,
@@ -275,7 +357,7 @@ if (values.json) {
   process.exit(0);
 }
 
-const KIND = { routes: '화면 경로 목록', screen: '화면', shared: '공용 부품', copy: '문구만', tokens: '토큰', style: '스타일', logic: '업무 규칙', test: '시험', story: 'story', docs: '문서', config: '설정', other: '기타' };
+const KIND = { routes: '화면 경로 목록', screen: '화면', shared: '공용 부품', copy: '문구만', tokens: '토큰', style: '스타일', logic: '업무 규칙', hook: '훅과 쿼리', build: '빌드 설정', test: '시험', story: 'story', docs: '문서', config: '설정', other: '기타' };
 const L = [`# 점검 계획: ${level}`, '', `- 기준: ${plan.base}${state ? `, HEAD ${plan.state.head}, 작업 상태 ${state.key}` : ''}`, ''];
 L.push('## 바뀐 파일', '', ...items.map((i) => `- ${i.status} ${i.path} (${KIND[i.kind]})`), '');
 if (steps.length === 0) L.push('돌릴 점검이 없다(문서나 범위 밖 파일만 바뀜).');

@@ -31,7 +31,7 @@
 
 ## 2. 방식
 
-- 표본 앱: `examples/sample-app`(도서 대여 관리. Vite, React 18, TypeScript, Tailwind 4, 목 데이터, 공용 부품 11개, 토큰 파일). 처음 화면과 도서 목록 화면이 있다.
+- 표본 앱: `examples/sample-app`(도서 대여 관리. Vite, React 18, TypeScript, Tailwind 4, 목 데이터, 공용 부품 11개, 토큰 파일). 처음 화면과 도서 목록 화면이 있다. 이 실험은 표본 앱을 코드 구조 규칙(A, F, T)대로 리팩터하기 전(React 18, 화면 안 불러오기) 판으로 했다. 리팩터 뒤 판으로 다시 재지 않았다.
 - 프롬프트: `examples/experiment/prompts.json`의 두 개. 1은 "조회 조건이 있는 목록 화면과 상세 서랍을 만들어"(대여 목록, /loans), 2는 회원 목록과 추가 창(/members). 두 조건에 같은 글자 그대로 넣었다.
 - 만드는 쪽: `claude -p` 헤드리스, 모델 sonnet, 두 조건 같은 모델. 조건마다 표본 앱 복사본 폴더에서 돌렸다(`node examples/experiment/run.mjs prepare|generate`). 네 실행을 동시에 돌렸다.
   - 두 조건 공통: `--setting-sources project`(사용자 설정과 사용자 훅, 사용자 플러그인을 넣지 않는다), `--strict-mcp-config`(MCP 없음), `--permission-mode acceptEdits`, 허용 도구는 파일 도구, Agent, Skill, Bash, PowerShell.

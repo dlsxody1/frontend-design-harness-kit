@@ -11,6 +11,7 @@
 //   --role <역할>    목 계정 역할. 기본은 persona.roles의 첫 역할
 //   --name <이름>    결과 폴더 이름. 기본은 시각
 //   --config <파일>  설정 파일. 기본 harness.config.json
+//   --states <목록>  데이터 상태 시나리오(all 또는 empty,error). 화면 주소에 설정 states.param을 붙여 시나리오마다 찍는다(rules/testing.md T4)
 //   --no-cache       캐시를 쓰지 않고 다시 찍는다
 // 캐시: 같은 커밋과 같은 바뀜(작업 상태 열쇠), 같은 대상, 폭, 역할이면 앞서 찍은 결과를 복사하고 다시 찍지 않는다(<outDir>/shots-cache.json).
 // 서버가 떠 있지 않으면 띄우고 끝나면 내린다. 이미 떠 있으면 그대로 쓰고 내리지 않는다.
@@ -22,7 +23,7 @@ import { parseArgs } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { workingStateKey } from './lib/changes.mjs';
-import { applyPersona, contextOptions, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, stopServers, urlFor, widthsFrom } from './lib/harness.mjs';
+import { applyPersona, contextOptions, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, statesFrom, stopServers, urlFor, widthsFrom, withState, settle, settleFor } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -30,6 +31,7 @@ const { values } = parseArgs({
     story: { type: 'string', multiple: true, default: [] },
     width: { type: 'string', multiple: true },
     role: { type: 'string' },
+    states: { type: 'string' },
     name: { type: 'string' },
     config: { type: 'string' },
     'no-cache': { type: 'boolean', default: false },
@@ -50,11 +52,12 @@ await mkdir(outDir, { recursive: true });
 const cacheFile = join(outRoot, 'shots-cache.json');
 const cache = existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, 'utf8')) : {};
 const state = values['no-cache'] ? null : workingStateKey();
-const cacheKey = (target, w) => (state ? `${state.key}|${target.kind}|${target.id}|${w.name}|${role}` : null);
+// 상태 시나리오가 없으면 열쇠는 예전과 같다(plan-checks가 같은 꼴로 캐시를 찾는다)
+const cacheKey = (target, w) => (state ? `${state.key}|${target.kind}|${target.id}|${w.name}|${role}${target.state ? `|${target.state}` : ''}` : null);
 const SUFFIXES = ['.png', '.axe.json', '.overflow.json'];
 
 const targets = [
-  ...values.route.map((route) => ({ kind: 'route', id: route, url: urlFor(config, route, role) })),
+  ...values.route.flatMap((route) => statesFrom(config, values.states).map((s) => ({ kind: 'route', id: route, state: s, url: withState(config, urlFor(config, route, role), s) }))),
   ...values.story.map((id) => ({ kind: 'story', id, url: `${config.storybook.baseUrl}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story` })),
 ];
 // 모두 캐시에 있으면 서버를 띄우지 않는다
@@ -83,12 +86,14 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      await page.goto(target.url, { waitUntil: 'networkidle' });
+      await page.goto(target.url, { waitUntil: 'load' });
+      await settle(page);
       const panel = target.kind === 'route' ? await setSidePanel(config, page, w.sidePanel) : 'n/a';
-      await page.waitForLoadState('networkidle');
+      // 다 기다리지 못하고 찍었으면(네트워크나 불러오는 중 표시가 끝나지 않음) 결과에 남긴다
+      const settled = await settle(page, settleFor(config, target.state));
       // 웹 글꼴이 들어온 뒤에 잰다(글꼴이 바뀌면 글 폭이 바뀐다)
       await page.evaluate(() => document.fonts?.ready);
-      const file = `${target.kind}-${fileSafe(target.id)}-${w.name}`;
+      const file = `${target.kind}-${fileSafe(target.id)}${target.state ? `-${fileSafe(target.state)}` : ''}-${w.name}`;
       const root = target.kind === 'story' ? page.locator('#storybook-root') : null;
       if (root && (await root.count()) > 0) await root.screenshot({ path: join(outDir, `${file}.png`), style: DEV_TOOL_HIDDEN });
       else await page.screenshot({ path: join(outDir, `${file}.png`), fullPage: true, style: DEV_TOOL_HIDDEN });
@@ -102,14 +107,14 @@ try {
       await writeFile(join(outDir, `${file}.overflow.json`), JSON.stringify(overflow, null, 2));
       const count = (impact) => axe.violations.filter((v) => v.impact === impact).length;
       const shot = {
-        file: `${file}.png`, kind: target.kind, id: target.id, url: target.url, width: w, sidePanel: panel,
+        file: `${file}.png`, ...(settled ? {} : { settled: false }), kind: target.kind, id: target.id, ...(target.state ? { state: target.state } : {}), url: target.url, width: w, sidePanel: panel,
         axe: { critical: count('critical'), serious: count('serious'), moderate: count('moderate'), minor: count('minor') },
         overflow: { page: overflow.page.overflows, clipped: overflow.clipped.length, ellipsisInScroll: overflow.ellipsisInScroll.length, wrappedShort: overflow.wrappedShort.length },
         pageErrors: errors,
       };
       manifest.shots.push(shot);
       if (key) cache[key] = { dir: name, shot };
-      console.log(`${shot.file}  axe c${shot.axe.critical}/s${shot.axe.serious}  넘침 page=${shot.overflow.page} clipped=${shot.overflow.clipped} ellipsisInScroll=${shot.overflow.ellipsisInScroll} wrappedShort=${shot.overflow.wrappedShort}${errors.length ? `  페이지 오류 ${errors.length}` : ''}`);
+      console.log(`${shot.file}  axe c${shot.axe.critical}/s${shot.axe.serious}  넘침 page=${shot.overflow.page} clipped=${shot.overflow.clipped} ellipsisInScroll=${shot.overflow.ellipsisInScroll} wrappedShort=${shot.overflow.wrappedShort}${errors.length ? `  페이지 오류 ${errors.length}` : ''}${settled ? '' : '  덜 그려짐(기다리다 시간 넘음)'}`);
       await context.close();
     }
   }

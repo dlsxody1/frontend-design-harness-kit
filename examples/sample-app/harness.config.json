@@ -1,0 +1,286 @@
+{
+  "$comment": "표본 앱(examples/sample-app)의 하네스 설정. 표본 앱 폴더의 harness.config.json과 examples/experiment/harness.config.json은 같은 내용이다(실험 실행기는 실험 쪽을 읽고 포트만 바꾼다).",
+  "setup": {
+    "completed": "2026-11-26",
+    "by": "experiment/run.mjs"
+  },
+  "product": {
+    "name": "도서 대여 관리",
+    "users": "작은 도서관의 사서. 하루 종일 넓은 화면에서 목록을 보고 대여와 반납을 처리한다."
+  },
+  "project": {
+    "language": "ko",
+    "srcDir": "src",
+    "screenGlobs": [
+      "src/pages/**/*.tsx",
+      "src/components/Layout.tsx",
+      "src/features/**/*.tsx"
+    ],
+    "sharedComponentGlobs": [
+      "src/components/common/**/*.tsx",
+      "src/components/common/**/*.ts"
+    ],
+    "checklist": "design-harness/checklist/ui-checklist.md",
+    "outDir": ".design-review"
+  },
+  "commands": {
+    "lint": "npm run lint --",
+    "typecheck": "npm run typecheck",
+    "build": "npm run build",
+    "test": "npm test"
+  },
+  "devServer": {
+    "baseUrl": "http://localhost:5173",
+    "startCommand": "npx vite --port 5173 --strictPort",
+    "readyPath": "/",
+    "startTimeoutSec": 60
+  },
+  "persona": {
+    "method": "none",
+    "roles": []
+  },
+  "routes": {
+    "list": [
+      {
+        "path": "/",
+        "source": "src/pages/HomePage.tsx"
+      },
+      {
+        "path": "/books",
+        "source": "src/pages/BooksPage.tsx"
+      },
+      {
+        "path": "/loans"
+      },
+      {
+        "path": "/members"
+      }
+    ],
+    "fromFile": {
+      "path": "src/routes.ts",
+      "pattern": "path:\\s*['\"]([^'\"]+)['\"]"
+    },
+    "exclude": [],
+    "params": {}
+  },
+  "selectors": {
+    "busy": "[aria-busy=true]",
+    "primaryButton": "button.bg-primary",
+    "main": "main",
+    "floating": "[data-overlay][data-open],[role=menu],[role=listbox],[role=dialog]:not([aria-modal=true])",
+    "floatingTrigger": "[aria-haspopup]:not([aria-haspopup=false])",
+    "dialog": "[role=dialog][aria-modal=true]",
+    "backdrop": "[data-backdrop]",
+    "searchField": "input[type=search]",
+    "chip": "[data-chip]",
+    "card": "[data-card]",
+    "shortValue": "time,[data-short-value]",
+    "rangeCalendarTrigger": "[data-range-trigger]",
+    "devTool": "[data-dev-tool]",
+    "resetButtonName": "^초기화$"
+  },
+  "sidePanel": {
+    "openButtonName": "",
+    "closeButtonName": ""
+  },
+  "components": {
+    "floatingPrimitive": {
+      "name": "Overlay",
+      "file": "src/components/common/Overlay.tsx"
+    },
+    "dialogDismissHook": {
+      "name": "useDialogDismiss",
+      "file": "src/components/common/useDialogDismiss.ts"
+    },
+    "dialogs": [
+      "Modal",
+      "Drawer"
+    ],
+    "chip": "FilterChip",
+    "table": "DataTable",
+    "button": "Button",
+    "badge": "Badge",
+    "textField": "TextField",
+    "searchField": "SearchField"
+  },
+  "tokens": {
+    "file": "src/styles/tokens.css",
+    "inputBorderColor": "rgb(216, 224, 232)",
+    "focusBorderColor": "rgb(23, 92, 211)"
+  },
+  "design": {
+    "table": "읽기 테이블(DataTable). 편집 그리드는 없다",
+    "detail": "목록의 상세는 오른쪽 서랍(Drawer), 입력 폼은 가운데 창(Modal)",
+    "density": "보통(컨트롤 높이 36px)",
+    "corners": "작은 모서리(6px), 그림자는 떠 있는 창과 덮는 창에만",
+    "icons": "뜻을 더하는 아이콘만. 장식 아이콘을 두지 않는다",
+    "mobile": "데스크톱 전용(1280 이상). 768은 넘침만 본다"
+  },
+  "widths": [
+    {
+      "name": "full",
+      "width": 1920,
+      "height": 1080,
+      "sidePanel": false
+    },
+    {
+      "name": "wide",
+      "width": 1440,
+      "height": 900,
+      "sidePanel": false
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "height": 800,
+      "sidePanel": false
+    },
+    {
+      "name": "narrow",
+      "width": 768,
+      "height": 1024,
+      "sidePanel": false
+    }
+  ],
+  "shotWidths": [
+    "wide"
+  ],
+  "minTouchTarget": 24,
+  "dateFormat": {
+    "display": "YYYY-MM-DD (ddd)",
+    "displayWithTime": "YYYY-MM-DD (ddd) HH:mm",
+    "api": "YYYY-MM-DD",
+    "shortValuePattern": "^\\d{4}-\\d{2}-\\d{2}"
+  },
+  "safety": {
+    "neverClick": "저장|승인|반려|삭제|확정|취소|보내|제출|반납|대여 처리|등록|추가하기",
+    "dialogOpeners": "상세|보기|추가|변경|수정|선택|찾기",
+    "skipDownloads": "다운로드|내려받기|엑셀"
+  },
+  "lint": {
+    "no-fixed-content-width": {
+      "files": [
+        "src/pages/**/*.tsx"
+      ]
+    },
+    "no-direct-document-listener": {
+      "allow": [
+        "src/components/common/useDismiss.ts"
+      ],
+      "hint": "Overlay의 onClose나 useDialogDismiss"
+    },
+    "no-raw-aria-modal": {
+      "allow": [
+        "src/components/common/Modal.tsx",
+        "src/components/common/Drawer.tsx"
+      ],
+      "hint": "Modal이나 Drawer"
+    },
+    "no-relative-date": {
+      "relativeWords": [
+        "오늘",
+        "어제"
+      ],
+      "hint": "src/lib/date.ts의 formatDate"
+    },
+    "no-hardcoded-style": {
+      "allowTokens": [],
+      "hint": "src/styles/tokens.css의 @theme 토큰(bg-surface, border-line 등)"
+    },
+    "no-heavy-focus-style": {
+      "allowBackground": [
+        "^bg-white$",
+        "^bg-transparent$",
+        "^bg-surface$",
+        "^bg-primary-soft$"
+      ]
+    },
+    "no-bulk-label": {
+      "words": [
+        "일괄"
+      ]
+    },
+    "no-class-combination": {
+      "combos": []
+    },
+    "no-date-field-in-popover": {
+      "floating": [
+        "Overlay"
+      ],
+      "dateFields": [
+        "DatePicker"
+      ]
+    }
+  },
+  "hooks": {
+    "language": "ko",
+    "minLanguageRatio": 0.5,
+    "claimWords": [
+      "확인함",
+      "확인했다",
+      "통과",
+      "점검했다",
+      "검증했다"
+    ],
+    "evidenceTools": [
+      "Bash",
+      "PowerShell",
+      "mcp__"
+    ],
+    "checklistMarker": "점검표:",
+    "skills": [
+      "visual-critique:critique-screen",
+      "impeccable:impeccable",
+      "design-systems:accessibility-audit",
+      "ui-design:responsive-audit",
+      "interaction-design:map-states"
+    ]
+  },
+  "frontend": {
+    "framework": "vite",
+    "seo": false,
+    "serverState": "tanstack-query",
+    "clientState": "none",
+    "form": "none",
+    "reactCompiler": true,
+    "apiClients": [
+      "axios",
+      "ky",
+      "ofetch"
+    ],
+    "bundleBudget": {
+      "dir": "dist",
+      "initialKb": 120,
+      "chunkKb": 120
+    },
+    "$comment": "층(layers)은 비워 린트 기본값(api, state, domain, ui)을 쓴다. 첫 화면 예산은 react 조각과 앱 진입 조각, query 조각의 gzip 합. 목 서버(browser 조각)는 늦게 불러오므로 첫 화면에 들지 않는다."
+  },
+  "states": {
+    "param": "mockState",
+    "list": [
+      "loading",
+      "error",
+      "empty",
+      "many",
+      "long"
+    ]
+  },
+  "slop": {
+    "maxFontSizes": 7,
+    "maxFontWeights": 3,
+    "maxRadii": 4,
+    "maxShadowed": 6,
+    "maxCardDepth": 1,
+    "accentBorderPx": 3,
+    "maxIconLabelRatio": 0.5,
+    "maxCenteredBlocks": 2,
+    "colors": "tokens",
+    "gallery": [
+      "examples/calibration/gallery/books-wide.png"
+    ]
+  },
+  "visualDiff": {
+    "threshold": 0.002,
+    "baseline": ".design-review/baseline"
+  }
+}

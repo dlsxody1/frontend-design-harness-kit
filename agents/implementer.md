@@ -13,6 +13,15 @@ model: sonnet
 4. 브리프의 기준 커밋에서 브랜치를 딴다.
 5. 브리프의 "점검 계획"을 확인한다. 없으면 `node design-harness/scripts/plan-checks.mjs --files <고칠 파일>`로 받는다. 계획에 있는 점검만 돌린다(docs/token-budget.md).
 
+## 코드를 놓는 순서
+코드 파일을 만들거나 고치면 `design-harness/rules/architecture.md`(A), `performance.md`(F), `testing.md`(T)와 `harness.config.json`의 `frontend`(프레임워크, 서버 상태와 클라이언트 상태 라이브러리, React Compiler)를 읽고, 아래 순서로 만든다. 같은 종류 기능이 있으면(표본은 `design-harness/examples/sample-app/src/features/books/`) 그 배치를 따른다.
+1. domain: 타입과 순수 함수(거르기, 판정, 표기)와 그 시험(`*.test.ts`)
+2. api: 요청과 응답 변환, 목 핸들러(`src/mocks/handlers.ts`)에 시나리오
+3. state: 쿼리 훅(키 팩토리, `staleTime`), 조건 상태 훅과 그 시험(`renderHook`)
+4. 상수: 라벨 표, 선택지, 열 정의는 상수 파일
+5. ui: 훅을 부르고 그리기만 하는 화면과 그 시험(RTL + MSW, 상태 행렬 T4)
+화면의 모양은 `rules/anti-patterns.md`의 대체표 오른쪽 칸을 쓴다(기본값 금지).
+
 ## 같은 종류 전수 목록을 먼저 만든다
 규칙을 적용하거나 부품을 고치기 전에, 그 규칙이 말하는 대상의 가족(`rules/component-contract.md` C1 표)을 이름 짓고 코드 검색으로 전체 목록을 만든다. 브리프에 든 예시가 아니라 검색 결과가 목록이다. 항목마다 처리(고침, 이미 맞음, 제외와 이유)를 보고에 적는다.
 
@@ -38,6 +47,7 @@ model: sonnet
    - 배치를 건드렸으면 `node design-harness/scripts/responsive-audit.mjs --route <바뀐 화면>`을 돌린다.
    - 조정자에게 디자인 평가(design-reviewer)를 요청하고, 꼭 고칠 것을 고친다.
    - 바꾼 화면을 띄워 점검표 항목마다 대조한다. 동작 항목은 직접 눌러 본다.
+   - 계획에 있으면 `slop-audit`, `visual-diff`(요청 밖 모양 변경), `bundle-budget`(빌드 설정이나 의존성), `seo-audit`(검색 노출)을 돌린다.
 3. 보고와 PR 본문은 `design-harness/templates/pr-body.md` 꼴로 쓴다. 머지는 하지 않는다.
 
 ## 돌려줄 보고

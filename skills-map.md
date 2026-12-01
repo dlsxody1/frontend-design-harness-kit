@@ -145,7 +145,13 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 
 ## 10. 설치
 
-스킬은 Claude Code 플러그인이다. 프로젝트를 여는 사람마다 설치한다.
+스킬은 Claude Code 플러그인이다. 하네스는 스킬을 복사해 들고 있지 않고 출처 링크만 기억한다. 프로젝트를 여는 사람마다 아래 링크의 플러그인을 설치하고, 스킬이 바뀌면 이 표의 링크에서 새 판을 받는다.
+
+| 플러그인 | 출처 | 라이선스 | 하네스에서 쓰는 곳 | 필수 |
+| --- | --- | --- | --- | --- |
+| designer-skills(design-systems, ui-design, interaction-design, visual-critique, prototyping-testing) | https://github.com/Owl-Listener/designer-skills | MIT | 첫날 디자인 시스템, 구현, 디자인 평가 | 예 |
+| impeccable | https://github.com/pbakaus/impeccable | Apache-2.0 | AI 티 평가(anti-patterns.md), 모바일 구조(`shape`, `adapt`) | 예 |
+| claude-seo | https://github.com/AgriciDaniel/claude-seo | MIT | 검색 노출(11절, `frontend.seo`일 때만) | 아니오 |
 
 ```
 /plugin marketplace add owl-listener/designer-skills
@@ -157,12 +163,39 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 
 /plugin marketplace add pbakaus/impeccable
 /plugin install impeccable@impeccable
+
+# 검색 노출이 필요할 때만(11절의 주의를 먼저 읽는다)
+/plugin marketplace add AgriciDaniel/claude-seo
+/plugin install claude-seo@agricidaniel-claude-seo
 ```
 
 - 설치 뒤 Claude Code에서 스킬 목록에 `design-systems:tokenize` 같은 이름이 보이는지 확인한다.
 - 플러그인을 바꾸거나 이름이 바뀌면 이 문서, `agents/design-reviewer.md`, `harness.config.json`의 `hooks.skills`를 함께 고친다(rules/workflow.md P14).
 
-## 11. 전체 목록
+## 11. 검색 노출 플러그인 (선택, `frontend.seo`가 `true`일 때)
+
+공개 페이지가 있어 검색 노출이 필요한 프로젝트(보통 Next.js)만 쓴다. 하네스의 검색 노출 규칙(`rules/seo.md` G)과 기계 검사(`scripts/seo-audit.mjs`)는 이 플러그인 없이 돈다. 플러그인은 메타 문구와 구조화 데이터를 만들 때 짚는 스킬이다.
+
+- 플러그인: [AgriciDaniel/claude-seo](https://github.com/AgriciDaniel/claude-seo)(MIT, 하위 스킬 29개). 하네스는 2026-12-01 판의 저장소 구조를 보고 아래 이름을 적었다. 이름이 바뀌면 이 절을 고친다(P14).
+- 설치하기 전에:
+  - 설치는 사용자가 승인한 뒤에만 한다. 먼저 skill-scout 같은 도구로 저장소의 훅과 설치 스크립트를 점검한다.
+  - 이 플러그인은 Read, Write, Edit, Grep, Glob을 부를 때마다 Python 훅(`hooks/pretool-guard.py`)을 돌린다. 프로젝트를 여는 사람마다 Python이 있어야 하고, 모든 파일 도구 호출에 지연이 붙고, 하네스 훅과 함께 돈다. 이 비용이 맞지 않으면 설치하지 않고 G 규칙과 `seo-audit`만 쓴다.
+  - 데이터 확장(DataForSEO, Ahrefs 등)은 바깥 서비스에 프로젝트 주소를 보낸다. 고객사 합의 없이 켜지 않는다.
+- 설치 명령은 10절에 있다(`/plugin marketplace add AgriciDaniel/claude-seo`, `/plugin install claude-seo@agricidaniel-claude-seo`).
+- 쓰는 하위 스킬:
+
+  | 단계 | 스킬 | 쓰임 |
+  | --- | --- | --- |
+  | 구현 | `seo-page` | 경로별 title, description, Open Graph(G1, G2) |
+  | 구현 | `seo-schema` | 화면 종류에 맞는 JSON-LD(G3) |
+  | 구현 | `seo-sitemap` | `app/sitemap.ts`, `app/robots.ts`(G4) |
+  | 구현 | `seo-hreflang` | 다국어일 때 |
+  | 구현 | `seo-images` | 이미지 alt와 크기(F6) |
+  | 평가(다른 사람이, P13) | `seo-technical`, `seo-audit` | 배포 전 점검 |
+
+- 스킬이 만든 메타 문구도 W3(slop 문구)와 G2(한 곳에서 만들기)를 따른다. 스킬 제안이 팀 규칙과 부딪히면 팀 규칙을 따른다.
+
+## 12. 전체 목록
 
 | 플러그인 | 스킬 | 단계 | 쓰임 |
 | --- | --- | --- | --- |

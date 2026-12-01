@@ -1,6 +1,6 @@
 ---
 name: harness-setup
-description: 프론트엔드 디자인 하네스를 새 프로젝트에 깐 뒤 처음 한 번, 사용자에게 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의, 모바일 범위를 차례로 물어 harness.config.json과 규칙의 팀 합의 자리를 채우고, oxlint 설정에 하네스 린트 규칙을 합친다. "하네스 설정", "하네스 설치 질문", "harness setup", 또는 설정에 setup.completed가 없을 때 쓴다. 이미 설정이 끝났으면 다시 묻지 않는다.
+description: 프론트엔드 디자인 하네스를 새 프로젝트에 깐 뒤 처음 한 번, 사용자에게 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의, 모바일 범위, 프론트 구조(프레임워크, 상태 라이브러리, React Compiler, 번들 예산)를 차례로 물어 harness.config.json과 규칙의 팀 합의 자리를 채우고, oxlint 설정에 하네스 린트 규칙을 합친다. "하네스 설정", "하네스 설치 질문", "harness setup", 또는 설정에 setup.completed가 없을 때 쓴다. 이미 설정이 끝났으면 다시 묻지 않는다.
 ---
 
 # 하네스 설치 질문
@@ -16,6 +16,7 @@ description: 프론트엔드 디자인 하네스를 새 프로젝트에 깐 뒤 
 질문을 줄이려고 프로젝트에서 알 수 있는 것은 먼저 찾아 추천값으로 쓴다. 찾은 것은 질문의 첫 선택지에 "(찾음)"으로 붙인다.
 
 - `package.json`: react, vue, svelte, tailwindcss, vitest, jest, @playwright/test, msw, storybook, eslint, oxlint, typescript. `scripts`의 dev, lint, typecheck, test 명령.
+- 프론트 구조(8차): `next`, `@tanstack/react-query`, `swr`, `@reduxjs/toolkit`(RTK Query는 `createApi`를 쓰는지), `zustand`, `jotai`, `react-hook-form`, `babel-plugin-react-compiler`(또는 vite, next 설정의 `reactCompiler`). `app/` 폴더와 `middleware.ts`가 있으면 Next.js App Router다.
 - 토큰 파일 후보: `**/tokens.{css,json,ts}`, `**/theme.{css,ts}`, CSS 변수(`--`)가 많은 전역 CSS, tailwind 설정의 `theme`, `@theme`.
 - 라우트 파일(`routes`, `router`, `app/**/page.tsx`), 공용 부품 폴더(`components/common`, `components/ui`), 모달, 서랍, 표, 그리드 부품 이름.
 - 목 서버와 역할 전환: `msw`, `mock` 모드, `localStorage`나 주소 쿼리로 역할을 바꾸는 코드.
@@ -38,6 +39,8 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 | 1 | 지원 폭과 모바일 범위 | 데스크톱 1280 이상 / 데스크톱과 태블릿 / 휴대폰까지 | `support`(desktop, tablet, mobile) |
 | 2 | 디자인 시스템 | 기존 것을 쓴다 / 없으니 기존 화면에서 토큰을 뽑는다(tokenize) / 하네스 기본 이름으로 시작 | `designSystem.mode` |
 | 2 | 토큰 파일 위치 | 찾은 후보들 / 아직 없음 | `designSystem.tokensFile` |
+| 2 | (기존 디자인 시스템일 때) 디자인 시스템 부품 폴더 | 찾은 후보(`components.json`의 `aliases.ui`, `src/components/ui` 등) / 없음 | `designSystem.vendorGlobs`(하네스 모양 규칙을 이 폴더에 걸지 않는다) |
+| 2 | (기존 디자인 시스템일 때) 포커스와 선택 모양 | 기존 시스템을 따른다(기본) / 하네스 S1(1px 테두리 색)으로 바꾼다 | `designSystem.focusStyle`(existing, harness) |
 | 2 | 모서리와 그림자 | 작은 모서리, 그림자는 떠 있는 창에만 / 둥근 모서리, 옅은 그림자 / 각지고 그림자 없음 | `corners`(small, round, square) |
 | 2 | 밀도 | 보통(컨트롤 36px) / 촘촘(32px) / 넉넉(40px) | `density`(normal, compact, comfortable) |
 | 3 | 표 | 고치는 표는 그리드, 보는 목록은 테이블 / 읽기 테이블만 / 편집 그리드만 | `table`(both, table, grid) |
@@ -60,10 +63,18 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 | 7 | 모바일 구조를 언제 잡나 | 첫날 화면보다 먼저 구조 바꿈 표를 만든다 / 첫 화면을 만들 때 함께 | `mobile.when`(day1, firstScreen) |
 | 7 | 휴대폰 폭의 목록 | 한 줄이 카드 하나 / 표를 두고 가로 스크롤 | `mobile.list`(cards, table) |
 | 7 | 휴대폰의 편집 그리드 | 보기만, 편집은 넓은 화면에서 / 보기 카드와 한 건 편집 폼 | `mobile.grid`(viewOnly, form) |
+| 8 | 검색 노출(검색 결과, 공유 미리보기)이나 서버 미들웨어(인증 리디렉트, 서버에만 둘 비밀)가 필요한가 | 둘 다 필요 없음 → React(Vite) / 검색 노출이 필요 → Next.js / 서버 미들웨어만 필요 → Next.js | `frontend.framework`(vite, next), `frontend.seo`(true, false) |
+| 8 | 서버 상태(서버가 정본인 자료) 라이브러리 | TanStack Query / SWR / RTK Query / 없음 | `frontend.serverState`(tanstack-query, swr, rtk-query, none) |
+| 8 | 전역 UI 상태 라이브러리 | 없음(지역 상태와 URL로 충분) / Zustand / Redux Toolkit / Context(Jotai는 기타로 받는다) | `frontend.clientState`(none, zustand, jotai, redux-toolkit, context) |
+| 8 | 폼 | React Hook Form / 라이브러리 없음 | `frontend.form`(react-hook-form, none) |
+| 8 | React Compiler | 쓴다(수동 메모를 쓰지 않는다) / 쓰지 않는다(필요한 곳만 수동 메모, react-perf 린트) | `frontend.reactCompiler`(true, false) |
+| 8 | 번들 예산(gzip) | 첫 화면 180KB, 조각 120KB / 첫 화면 250KB, 조각 200KB / 직접 입력 | `frontend.bundleBudget`(initialKb, chunkKb) |
 
 - 5차의 명령(개발 서버 주소, 목 모드 명령, 역할 키와 역할 목록)은 1절에서 찾은 값을 보여 주고 맞는지만 묻는다. 찾지 못했으면 기타 입력으로 받는다.
 - 제품 이름은 package.json의 이름이나 README 제목을 쓰고 묻지 않는다.
 - 7차는 1차에서 "데스크톱 1280 이상"을 골랐어도 묻는다. 막바지에 휴대폰 지원이 필요해져 화면마다 덧대는 일을 막으려는 질문이다(rules/mobile.md R1). 첫 질문 "휴대폰으로 무엇을 하나"에 "쓰지 않음"이면 나머지 7차 질문은 묻지 않는다. 쓰지 않음이 아니면 지원 폭은 휴대폰까지로 올라간다(setup-apply가 한다).
+- 8차는 1절에서 찾은 라이브러리가 있으면 그것을 "(찾음)"으로 첫 선택지에 둔다. 이미 쓰는 라이브러리를 바꾸자고 하지 않는다. 프레임워크 질문의 추천은 업무 웹앱이면 React(Vite)다(rules/architecture.md A7). 이미 Next.js 프로젝트면 묻지 않고 next로 적고, 검색 노출이 필요한지만 묻는다.
+- 8차에서 검색 노출이 필요하다고 답하면 메타데이터 문구를 만들 때 외부 플러그인 `claude-seo`(https://github.com/AgriciDaniel/claude-seo, skills-map.md 11절)를 쓸 수 있다고 알린다. 설치를 권하기 전에 두 가지를 함께 말한다: (1) 이 플러그인은 Read, Write, Edit, Grep, Glob 호출마다 Python 훅을 돌린다. Python이 있어야 하고, 파일 도구마다 지연이 붙고, 하네스 훅과 함께 돈다. (2) 설치 전에 skill-scout로 보안 점검을 하고, 설치는 사용자가 승인한 뒤에만 사람이 한다. 플러그인이 없어도 하네스의 rules/seo.md와 `scripts/seo-audit.mjs`는 돈다.
 - 5차에서 린트를 oxlint로 답하면(찾았거나 골랐으면) 린트 연결을 따로 묻지 않고 3절에서 한다(`lint.apply: true`). ESLint면 3절의 안내만 보인다.
 
 ## 3. 적는다
@@ -73,6 +84,7 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
    - `harness.config.json`이 없으면 예시에서 만들고, 답을 `product`, `project.language`, `widths`, `shotWidths`, `minTouchTarget`, `tokens.file`, `design`, `dateFormat`, `commands`, `devServer`, `persona`, `team`, `hooks.language`에 적는다.
    - 규칙의 팀 합의 자리(M2 목록 나누기, W1 날짜 표기, P8 가정과 PR 상태, P9 머지, P10 화면 정본)에 `- 이 팀의 합의: ...` 줄을 적는다.
    - 7차 답을 `mobile`에 적고, 휴대폰과 태블릿 폭에 `touch: true`를 붙이고, R1의 팀 합의 자리에 적는다.
+   - 8차 답을 `frontend`에 적고(층과 API 클라이언트 목록은 예시 값을 둔다), rules/architecture.md의 A7(프레임워크)과 라이브러리별 규약에서 고른 항목, rules/performance.md의 F2(React Compiler)에 합의 줄을 적는다. React Compiler를 쓰지 않으면 oxlint 설정에 `react-perf` 규칙을 warn으로 합친다. 복사할 템플릿(`templates/frontend/<framework>`, `state/<라이브러리>`, `test-utils`) 목록을 출력한다.
    - `lint.apply`이면 프로젝트의 oxlint 설정(`lint.configPath`, 기본 `.oxlintrc.json`)을 만들거나 합친다: 하네스 플러그인 경로, `settings.harness.config`, `design/*` 규칙. 처음에는 모두 `warn`으로 넣는다. 다른 플러그인과 규칙, 팀이 이미 정한 `design/*` 값은 그대로 둔다. 설정에 주석이 있어 JSON으로 읽지 못하면 고치지 않고 손으로 합치라고 알린다.
    - `setup.completed`를 남긴다. 다음에는 0절에서 멈춘다.
 3. **린트를 처음 돌린다.** oxlint 설정을 합쳤으면:
@@ -84,8 +96,10 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 
 ## 4. 이어서 할 일을 알린다
 
+- 3절 출력의 "복사할 템플릿"을 프로젝트로 복사할지 묻는다. 좋다고 하면 이미 있는 파일은 덮지 않고 없는 파일만 복사하고, 덮지 않은 파일은 차이를 보이고 합칠지 묻는다. 템플릿이 요구하는 개발 의존성(vitest, @testing-library/react, msw 등)은 목록만 보이고, 설치는 사용자가 좋다고 할 때 돌린다.
+
 - 디자인 시스템이 "토큰을 뽑는다"면 다음 단계로 `design-systems:tokenize`를 부를지 묻는다(skills-map.md 3절).
 - `mobile.scope`가 `none`이 아니고 `mobile.when`이 `day1`이면, 디자인 시스템 다음 단계로 모바일 구조 바꿈 표(skills-map.md 3절 3-3: `impeccable:impeccable`의 `shape`와 `adapt`, 모바일 스킬)를 만들지 묻는다. 표를 만들면 경로를 `mobile.structureDoc`에 적는다. 비어 있는 동안 `plan-checks`는 화면 작업 앞에 이 단계를 낸다.
-- 디자인 스킬 플러그인이 설치되지 않았으면(스킬 목록에 `ui-design:responsive-design` 같은 이름이 없으면) skills-map.md 10절의 설치 명령을 보인다. 플러그인 설치는 사람이 한다.
+- 디자인 스킬 플러그인이 설치되지 않았으면(스킬 목록에 `ui-design:responsive-design` 같은 이름이 없으면) skills-map.md 10절의 출처 링크(designer-skills: https://github.com/Owl-Listener/designer-skills, impeccable: https://github.com/pbakaus/impeccable)와 설치 명령을 보인다. 플러그인 설치는 사람이 한다.
 - `routes.list`, `selectors`, `components`가 아직 예시 값이면 첫 화면을 잴 때 맞춰야 한다고 알린다(README 3절의 8단계).
 - 팀 규칙 파일(AGENTS.md 등)과 답이 다르면 팀 규칙이 먼저다. 다른 곳을 알리고 설정은 팀 규칙대로 둔다.

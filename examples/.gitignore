@@ -1,0 +1,3 @@
+# 루트 .gitignore는 설치한 프로젝트의 harness.config.json을 빼지만, 표본 앱과 실험의 설정은 저장소에 둔다(실험 실행기가 읽는다).
+!experiment/harness.config.json
+!sample-app/harness.config.json
