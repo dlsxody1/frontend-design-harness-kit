@@ -32,5 +32,5 @@ state.told = true;
 writeFileSync(path, JSON.stringify(state));
 if (first) {
   const checklist = config.project?.checklist ?? 'design-harness/checklist/ui-checklist.md';
-  addContext('PostToolUse', `화면 파일(${rel})을 고쳤다. 끝내기 전에 ${checklist}를 읽고, 바꾼 화면을 띄워 항목마다 대조한 결과를 "${hooks.checklistMarker}" 줄로 적는다. 띄워 보지 못한 항목은 "못 봄"으로 적는다. 같은 종류 부품의 전수 목록도 만든다(rules/workflow.md P4).`);
+  addContext('PostToolUse', `화면 파일(${rel})을 고쳤다. 끝내기 전에 ${checklist}를 읽고, 바꾼 화면을 띄워 항목마다 대조한 결과를 "${hooks.checklistMarker}" 줄로 적는다(항목이 ${hooks.checklistInlineMax}개를 넘으면 대조는 ${config.project?.outDir ?? '.design-review'}/checklist.md에 적고 답에는 요약 한 줄만). 띄워 보지 못한 항목은 "못 봄"으로 적는다. 같은 종류 부품의 전수 목록도 만든다(rules/workflow.md P4).`);
 }

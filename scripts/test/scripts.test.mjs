@@ -252,7 +252,7 @@ test('설치 질문: 휴대폰 범위가 있으면 터치 폭을 넣고, oxlint 
     }
     // 기존 oxlint 설정의 다른 규칙과 플러그인은 남아야 한다
     writeFileSync(join(h, '.oxlintrc.json'), JSON.stringify({ plugins: ['react'], jsPlugins: ['./other-plugin.js'], rules: { 'no-console': 'error', 'design/no-dashed-border': 'off' } }));
-    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'app', devDependencies: {} }));
+    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'app', dependencies: { react: '19' }, devDependencies: {} }));
     const answers = { support: 'desktop', mobile: { scope: 'approve', when: 'day1', list: 'cards', grid: 'viewOnly' }, tools: { lint: 'oxlint' }, lint: { apply: true } };
     writeFileSync(join(h, 'answers.json'), JSON.stringify(answers));
     const apply = () => spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', '2026-11-27'], { cwd: h, encoding: 'utf8' });
@@ -277,6 +277,39 @@ test('설치 질문: 휴대폰 범위가 있으면 터치 폭을 넣고, oxlint 
     const again = JSON.parse(readFileSync(join(h, '.oxlintrc.json'), 'utf8'));
     assert.equal(again.rules['design/no-fixed-content-width'], 'error');
     assert.equal(again.jsPlugins.length, 2);
+  } finally {
+    rmSync(h, { recursive: true, force: true });
+  }
+});
+
+test('설치 질문: React가 없는 사이트(package.json에 react 없음)에는 React 전용 규칙을 넣지 않고, 전에 넣은 것도 뺀다', () => {
+  const h = mkdtempSync(join(tmpdir(), 'design-setup-noreact-'));
+  try {
+    const harnessRoot = join(scripts, '..');
+    for (const rel of ['scripts/setup-apply.mjs', 'harness.config.example.json', 'rules/architecture.md', 'lint/oxlintrc.example.json']) {
+      mkdirSync(dirname(join(h, 'design-harness', rel)), { recursive: true });
+      writeFileSync(join(h, 'design-harness', rel), readFileSync(join(harnessRoot, rel)));
+    }
+    // 예전 설치가 넣은 React 전용 규칙과 팀이 정한 다른 규칙
+    writeFileSync(join(h, '.oxlintrc.json'), JSON.stringify({ rules: { 'no-console': 'error', 'design/no-direct-document-listener': 'error', 'design/no-dashed-border': 'warn' } }));
+    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'puzzle', devDependencies: { vite: '7', oxlint: '1' } }));
+    writeFileSync(join(h, 'answers.json'), JSON.stringify({ tools: { lint: 'oxlint' }, lint: { apply: true } }));
+    const r = spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', '2026-12-02'], { cwd: h, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const rc = JSON.parse(readFileSync(join(h, '.oxlintrc.json'), 'utf8'));
+    const names = Object.keys(rc.rules);
+    assert.equal(rc.rules['no-console'], 'error');
+    // 바닐라 JS에서 document.addEventListener는 정상이다
+    assert.ok(!names.includes('design/no-direct-document-listener'), names.join(', '));
+    assert.ok(!names.includes('design/no-dashed-border'));
+    assert.ok(!names.some((n) => /^react(-hooks|-perf)?\//.test(n)), names.join(', '));
+    assert.ok(!rc.plugins.includes('react'), rc.plugins.join(', '));
+    // JS 문자열을 보는 규칙은 남는다
+    for (const n of ['design/no-slop-copy', 'design/no-placeholder-asset', 'design/no-relative-date']) assert.ok(names.includes(n), n);
+    const config = JSON.parse(readFileSync(join(h, 'harness.config.json'), 'utf8'));
+    assert.equal(config.frontend.framework, 'none');
+    assert.match(r.stdout, /React 전용 규칙 \d+개를 넣지 않았다/);
+    assert.match(readFileSync(join(h, 'design-harness/rules/architecture.md'), 'utf8'), /- 이 팀의 합의: React를 쓰지 않는다/);
   } finally {
     rmSync(h, { recursive: true, force: true });
   }

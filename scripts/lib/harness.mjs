@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { get } from 'node:http';
 import { get as getHttps } from 'node:https';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export function loadConfig(path = process.env.HARNESS_CONFIG || 'harness.config.json') {
   const file = resolve(path);
@@ -20,7 +21,7 @@ export function loadConfig(path = process.env.HARNESS_CONFIG || 'harness.config.
 export function resolveRoutes(config, filter) {
   const r = config.routes ?? {};
   const out = new Map();
-  for (const item of r.list ?? []) out.set(item.path, { path: item.path, roles: item.roles ?? [] });
+  for (const item of r.list ?? []) out.set(item.path, { path: item.path, roles: item.roles ?? [], ...(item.setup ? { setup: item.setup } : {}) });
   if (r.fromFile?.path) {
     const text = readFileSync(resolve(r.fromFile.path), 'utf8');
     const re = new RegExp(r.fromFile.pattern, 'g');
@@ -34,13 +35,42 @@ export function resolveRoutes(config, filter) {
     if (filter && !new RegExp(filter).test(item.path)) continue;
     let path = item.path;
     for (const [param, value] of Object.entries(r.params ?? {})) path = path.replaceAll(param, value);
-    if (/\/:[^/]+/.test(path)) {
+    // 준비 스크립트(setup)가 있으면 그 스크립트가 실제 주소를 돌려준다(방을 만들고 /room/abc로 가는 식)
+    if (/\/:[^/]+/.test(path) && !item.setup) {
       skipped.push({ path: item.path, reason: 'routes.params에 예시 값이 없는 경로 변수' });
       continue;
     }
     routes.push({ ...item, url: path });
   }
   return { routes, skipped };
+}
+
+// 설정 routes.list에서 경로 하나를 찾는다(--route로 준 경로에도 준비 스크립트를 붙이려고). 없으면 경로만 가진 항목
+export function findRoute(config, path) {
+  const item = (config.routes?.list ?? []).find((r) => r.path === path);
+  return item ? { path: item.path, roles: item.roles ?? [], url: path, ...(item.setup ? { setup: item.setup } : {}) } : { path, roles: [], url: path };
+}
+
+// 화면을 열기 전 준비. routes.list의 항목에 setup: "scripts/setup-room.mjs"가 있으면 그 모듈의 기본 함수를 부른다.
+// 함수는 { page, context, config, route, role, baseUrl }를 받아, 자료 만들기(API 호출), 로그인, 앞 화면 거치기를 하고
+// 열 주소를 돌려준다("/room/abc" 또는 { url }). 아무것도 돌려주지 않으면 설정의 경로를 그대로 연다.
+// 퍼즐 방, 결제 완료, 초대 받은 화면처럼 상태가 있어야 열리는 화면을 다른 화면과 같은 자로 재려고 둔다
+const setupCache = new Map();
+export async function prepareRoute(config, page, route, role) {
+  let path = route.url ?? route.path;
+  if (route.setup) {
+    const file = resolve(route.setup);
+    if (!existsSync(file)) throw new Error(`준비 스크립트가 없습니다: ${route.setup} (routes.list의 ${route.path})`);
+    if (!setupCache.has(file)) setupCache.set(file, import(pathToFileURL(file).href));
+    const mod = await setupCache.get(file);
+    const fn = mod.default ?? mod.setup;
+    if (typeof fn !== 'function') throw new Error(`준비 스크립트는 기본 함수를 내보내야 합니다: ${route.setup}`);
+    const out = await fn({ page, context: page.context(), config, route, role, baseUrl: config.devServer.baseUrl });
+    const next = typeof out === 'string' ? out : out?.url;
+    if (next) path = next;
+  }
+  if (/\/:[^/]+/.test(new URL(path, config.devServer.baseUrl).pathname)) throw new Error(`경로 변수에 값이 없습니다: ${path}. 준비 스크립트가 주소를 돌려주거나 routes.params에 예시 값을 넣으세요.`);
+  return urlFor(config, path, role);
 }
 
 // 목 계정(역할) 전환. 새 브라우저 문맥마다 부른다

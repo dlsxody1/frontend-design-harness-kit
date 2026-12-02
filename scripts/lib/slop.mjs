@@ -84,11 +84,64 @@ export function measureSlop({ tokenNames = [], exclude = '', accentBorderPx = 3,
       return rgba(color)[3] > 0 && lengths.some((n) => n !== 0);
     });
   };
+  // 줄무늬, 격자, 점선처럼 색이 딱 끊기는 무늬(1px 선을 그리는 흔한 방법)는 그라데이션 꾸밈이 아니다.
+  // 바탕 그림의 그라데이션마다, 색이 바뀌는 자리가 모두 같은 위치의 두 정지점(딱 끊김)이면 무늬로 본다
+  const splitTop = (str) => {
+    const out = [];
+    let depth = 0;
+    let cur = '';
+    for (const ch of str) {
+      if (ch === '(') depth++;
+      if (ch === ')') depth--;
+      if (ch === ',' && depth === 0) {
+        out.push(cur.trim());
+        cur = '';
+      } else cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  };
+  const isPatternGradient = (layer) => {
+    const g = layer.match(/^(repeating-)?(linear|radial|conic)-gradient\((.*)\)$/s);
+    if (!g) return false;
+    const stops = [];
+    for (const part of splitTop(g[3])) {
+      const color = part.match(/^((?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^)]*\)|#[0-9a-f]{3,8}|transparent|currentcolor|[a-z]+)/i)?.[0];
+      if (!color || !CSS.supports('color', color)) continue; // 방향, 각도, 모양
+      const pos = part.slice(color.length).trim().split(/\s+/).filter(Boolean);
+      const c = rgba(getColor(color)).join(',');
+      if (pos.length === 0) stops.push({ c, p: null });
+      for (const p of pos) stops.push({ c, p });
+    }
+    if (stops.length < 2) return false;
+    const zero = (p) => p != null && parseFloat(p) === 0;
+    for (let i = 1; i < stops.length; i++) {
+      const [a, b] = [stops[i - 1], stops[i]];
+      if (a.c === b.c) continue;
+      if (a.p == null || b.p == null) return false;
+      if (a.p !== b.p && !zero(b.p)) return false;
+    }
+    return true;
+  };
+  // 정지점 색을 rgb로 맞춘다(계산된 값은 대개 이미 rgb지만 color(), oklch가 올 수 있다). 잴 때만 잠깐 붙인다
+  const getColor = (c) => {
+    const el = document.createElement('i');
+    el.style.color = c;
+    document.body.append(el);
+    const out = getComputedStyle(el).color;
+    el.remove();
+    return out;
+  };
+  const gradientKind = (bg) => {
+    const layers = splitTop(bg).filter((l) => l.includes('gradient('));
+    if (layers.length === 0) return null;
+    return layers.every(isPatternGradient) ? 'pattern' : 'gradient';
+  };
   const hasBg = (cs) => rgba(cs.backgroundColor)[3] > 0 || cs.backgroundImage !== 'none';
   const allBorders = (cs) => ['Top', 'Right', 'Bottom', 'Left'].every((s) => parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== 'none');
 
   const m = {
-    gradient: [], clipText: [], backdrop: [], accentBorder: [], shadowed: [], cardDepth: { max: 0, examples: [] },
+    gradient: [], gradientPattern: [], clipText: [], backdrop: [], accentBorder: [], shadowed: [], cardDepth: { max: 0, examples: [] },
     fontSizes: new Map(), fontWeights: new Map(), radii: new Map(), offTokenColors: new Map(), emoji: [], uppercaseLabel: [],
     iconLabels: { withIcon: 0, total: 0, examples: [] }, hoverTransform: [], centered: [], transitionAll: [],
   };
@@ -107,7 +160,9 @@ export function measureSlop({ tokenNames = [], exclude = '', accentBorderPx = 3,
     if (skip(el) || !visible(el)) continue;
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
-    if (cs.backgroundImage.includes('gradient(')) push(m.gradient, el);
+    const gk = cs.backgroundImage.includes('gradient(') ? gradientKind(cs.backgroundImage) : null;
+    if (gk === 'gradient') push(m.gradient, el);
+    else if (gk === 'pattern') push(m.gradientPattern, el);
     if (cs.backgroundClip === 'text' || cs.webkitBackgroundClip === 'text') push(m.clipText, el);
     if (cs.backdropFilter && cs.backdropFilter !== 'none') push(m.backdrop, el, cs.backdropFilter);
     // 한쪽만 굵은 색 막대(아래쪽은 탭 밑줄이 흔해 보지 않는다)
@@ -219,6 +274,8 @@ export function measureSlop({ tokenNames = [], exclude = '', accentBorderPx = 3,
   return {
     tokens: tokens.length,
     gradient: list(m.gradient),
+    // 판정하지 않는다. 무늬로 보고 뺀 것을 확인할 수 있게 남긴다
+    gradientPattern: list(m.gradientPattern),
     clipText: list(m.clipText),
     backdrop: list(m.backdrop),
     accentBorder: list(m.accentBorder),

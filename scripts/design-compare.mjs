@@ -12,7 +12,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { applyPersona, contextOptions, ensureServer, fail, fileSafe, loadConfig, rolesFor, settle, stamp, stopServers, urlFor, widthsFrom } from './lib/harness.mjs';
+import { applyPersona, prepareRoute, findRoute, contextOptions, ensureServer, fail, fileSafe, loadConfig, rolesFor, settle, stamp, stopServers, widthsFrom } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -53,7 +53,7 @@ try {
       const page = await context.newPage();
       const file = `${String(i + 1).padStart(2, '0')}-${fileSafe(v.name)}-${w.name}.png`;
       try {
-        await page.goto(urlFor(config, values.route, role), { waitUntil: 'load' });
+        await page.goto(await prepareRoute(config, page, findRoute(config, values.route), role), { waitUntil: 'load' });
         await settle(page);
         if (v.css) await page.addStyleTag({ content: v.css });
         await page.evaluate(() => document.fonts?.ready);

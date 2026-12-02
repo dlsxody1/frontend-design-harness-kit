@@ -9,7 +9,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { applyPersona, contextOptions, ensureServer, fail, loadConfig, measureOverflow, resolveRoutes, rolesFor, setSidePanel, stamp, stopServers, urlFor, widthsFrom, settle, settleFor } from './lib/harness.mjs';
+import { applyPersona, prepareRoute, contextOptions, ensureServer, fail, loadConfig, measureOverflow, resolveRoutes, rolesFor, setSidePanel, stamp, stopServers, widthsFrom, settle, settleFor } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -107,10 +107,9 @@ try {
       const context = await browser.newContext(contextOptions(config, w));
       await applyPersona(config, context, role);
       const page = await context.newPage();
-      const url = urlFor(config, route.url, role);
       const item = { role, path: route.path, width: w.name, viewport: `${w.width}x${w.height}`, touch: Boolean(w.touch) };
       try {
-        await page.goto(url, { waitUntil: 'load' });
+        await page.goto(await prepareRoute(config, page, route, role), { waitUntil: 'load' });
         await settle(page);
         item.sidePanel = await setSidePanel(config, page, w.sidePanel);
         await settle(page, settleFor(config, null));

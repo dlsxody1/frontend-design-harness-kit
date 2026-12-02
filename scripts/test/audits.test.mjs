@@ -202,6 +202,114 @@ test('디자인 안티패턴 측정: 깨끗한 화면은 통과하고, slop 화�
   }
 });
 
+// 1px 줄무늬, 격자, 점 무늬처럼 색이 딱 끊기는 바탕은 그라데이션 꾸밈(X1)이 아니다. 부드럽게 번지는 것만 잡는다
+const STRIPES = (soft) => `<!doctype html><html lang="ko"><head><style>${TOKENS} body{margin:0;font:14px sans-serif;color:var(--color-ink);background:var(--color-canvas)}
+.lines{background:repeating-linear-gradient(0deg,var(--color-line) 0 1px,transparent 1px 8px);width:600px;height:80px}
+.grid{background-image:linear-gradient(var(--color-line) 1px,transparent 1px),linear-gradient(90deg,var(--color-line) 1px,transparent 1px);background-size:16px 16px;width:600px;height:80px}
+.dots{background:radial-gradient(var(--color-line) 1px,transparent 1px) 0 0/12px 12px;width:600px;height:80px}
+.bands{background:linear-gradient(90deg,var(--color-canvas) 50%,var(--color-surface) 0);width:600px;height:40px}
+${soft ? '.soft{background:linear-gradient(90deg,var(--color-canvas),var(--color-primary));width:600px;height:40px}' : ''}</style></head>
+<body><main><h1>퍼즐</h1><div class="lines"></div><div class="grid"></div><div class="dots"></div><div class="bands"></div>${soft ? '<div class="soft"></div>' : ''}</main></body></html>`;
+
+test('디자인 안티패턴 측정: 줄무늬, 격자, 점 무늬는 그라데이션으로 잡지 않고 부드러운 그라데이션만 잡는다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  const { server, base } = await serve({ '/stripes': STRIPES(false), '/soft': STRIPES(true) });
+  try {
+    write('src/styles/tokens.css', TOKENS);
+    write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/stripes' }, persona: { method: 'none' },
+      routes: { list: [{ path: '/stripes' }, { path: '/soft' }] }, tokens: { file: 'src/styles/tokens.css' },
+      widths: [{ name: 'wide', width: 1280, height: 800 }], shotWidths: ['wide'],
+    }));
+    const stripes = await runAsync('slop-audit.mjs', '--route', '^/stripes$', '--name', 'stripes');
+    assert.equal(stripes.status, 0, stripes.stdout + stripes.stderr);
+    const m = JSON.parse(readFileSync(join(dir, '.design-review/slop-stripes/slop.json'), 'utf8')).results[0].metrics;
+    assert.equal(m.gradient.count, 0);
+    assert.equal(m.gradientPattern.count, 4, JSON.stringify(m.gradientPattern));
+    const soft = await runAsync('slop-audit.mjs', '--route', '^/soft$', '--name', 'soft');
+    assert.equal(soft.status, 1, soft.stdout + soft.stderr);
+    const sm = JSON.parse(readFileSync(join(dir, '.design-review/slop-soft/slop.json'), 'utf8')).results[0].metrics;
+    assert.equal(sm.gradient.count, 1, JSON.stringify(sm.gradient));
+  } finally {
+    server.close();
+  }
+});
+
+// 상태가 있어야 열리는 화면(퍼즐 방, 결제 완료): routes.list의 setup 스크립트가 방을 만들고 주소를 돌려주면 그 화면을 잰다
+test('경로 준비 스크립트(setup): 방을 만든 뒤 그 주소로 열어 재고, 스크립트가 없으면 오류로 남긴다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  const rooms = new Set();
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/api/rooms') {
+      const id = `r${rooms.size + 1}`;
+      rooms.add(id);
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id }));
+      return;
+    }
+    const m = url.pathname.match(/^\/room\/([\w-]+)$/);
+    if (url.pathname === '/' || (m && rooms.has(m[1]))) {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(CLEAN.replace('<h1>도서</h1>', `<h1>방 ${m?.[1] ?? ''}</h1>`));
+      return;
+    }
+    // 없는 방: 다른 화면(오류 화면)으로 떨어진다. 이 화면을 재면 안 된다
+    res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end(SLOPPY);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    write('src/styles/tokens.css', TOKENS);
+    write('scripts/setup-room.mjs', "export default async function ({ page, baseUrl }) {\n  const res = await page.request.get(`${baseUrl}/api/rooms`);\n  const { id } = await res.json();\n  return `/room/${id}`;\n}\n");
+    const conf = (setup) => write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/' }, persona: { method: 'none' },
+      routes: { list: [{ path: '/room/:id', setup }] }, tokens: { file: 'src/styles/tokens.css' },
+      widths: [{ name: 'wide', width: 1280, height: 800 }], shotWidths: ['wide'],
+    }));
+    conf('scripts/setup-room.mjs');
+    const slop = await runAsync('slop-audit.mjs', '--name', 'room');
+    assert.equal(slop.status, 0, slop.stdout + slop.stderr);
+    const item = JSON.parse(readFileSync(join(dir, '.design-review/slop-room/slop.json'), 'utf8')).results[0];
+    assert.equal(item.path, '/room/:id');
+    assert.equal(item.error, undefined);
+    const shots = await runAsync('design-shots.mjs', '--name', 'room', '--no-cache');
+    assert.equal(shots.status, 0, shots.stdout + shots.stderr);
+    const manifest = JSON.parse(readFileSync(join(dir, '.design-review/room/manifest.json'), 'utf8'));
+    assert.match(manifest.shots[0].url, /\/room\/r\d+$/);
+    // 준비 스크립트 경로가 틀리면 조용히 넘어가지 않고 그 경로의 오류로 남긴다
+    conf('scripts/missing.mjs');
+    await runAsync('slop-audit.mjs', '--name', 'room-missing');
+    const missing = JSON.parse(readFileSync(join(dir, '.design-review/slop-room-missing/slop.json'), 'utf8')).results[0];
+    assert.match(missing.error ?? '', /준비 스크립트가 없습니다/);
+  } finally {
+    server.close();
+  }
+});
+
+// 사용자가 고른 색(디자인 상담의 팔레트, slop.allowColors)은 토큰 파일에 없어도 토큰 밖 색이 아니다
+const CREAM = `<!doctype html><html lang="ko"><head><style>${TOKENS} body{margin:0;font:14px sans-serif;color:var(--color-ink)} .board{background:#f7f1e3;padding:16px;width:600px}</style></head><body><main><h1>퍼즐</h1><div class="board">크림 바탕</div></main></body></html>`;
+
+test('디자인 안티패턴 측정: 고른 팔레트와 allowColors의 색은 토큰 밖 색으로 세지 않는다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  const { server, base } = await serve({ '/cream': CREAM });
+  try {
+    write('src/styles/tokens.css', TOKENS);
+    const conf = (extra) => write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/cream' }, persona: { method: 'none' },
+      routes: { list: [{ path: '/cream' }] }, tokens: { file: 'src/styles/tokens.css' },
+      widths: [{ name: 'wide', width: 1280, height: 800 }], shotWidths: ['wide'], ...extra,
+    }));
+    const off = (name) => JSON.parse(readFileSync(join(dir, `.design-review/slop-${name}/slop.json`), 'utf8')).results[0].metrics.offTokenColors.count;
+    conf({});
+    assert.equal((await runAsync('slop-audit.mjs', '--name', 'cream-none')).status, 1);
+    assert.ok(off('cream-none') > 0);
+    conf({ design: { palette: { from: 'Color Hunt warm', roles: { canvas: '#f7f1e3', ink: '#1b2430', primary: '#175cd3' } } } });
+    const palette = await runAsync('slop-audit.mjs', '--name', 'cream-palette');
+    assert.equal(palette.status, 0, palette.stdout + palette.stderr);
+    assert.equal(off('cream-palette'), 0);
+    conf({ slop: { allowColors: ['#f7f1e3'] } });
+    assert.equal((await runAsync('slop-audit.mjs', '--name', 'cream-allow')).status, 0);
+  } finally {
+    server.close();
+  }
+});
+
 // Tailwind 4는 hover 규칙을 중첩한다. 그 클래스를 쓰는 요소가 화면에 없으면 걸리지 않아야 한다
 // (하네스를 깐 프로젝트에서 Tailwind가 design-harness/의 시험 글까지 읽어 클래스를 만들어도 오탐이 나지 않게)
 const NESTED = (used) => `<!doctype html><html lang="ko"><head><style>${TOKENS} body{margin:0;font:14px sans-serif;color:var(--color-ink);background:var(--color-canvas)} button{font:inherit;color:var(--color-ink);background:var(--color-surface);border:1px solid var(--color-line);border-radius:6px}

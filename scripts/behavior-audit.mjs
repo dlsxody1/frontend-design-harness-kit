@@ -23,7 +23,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { applyPersona, ensureServer, fail, loadConfig, resolveRoutes, rolesFor, safety, sleep, stamp, stopServers, urlFor } from './lib/harness.mjs';
+import { applyPersona, prepareRoute, ensureServer, fail, loadConfig, resolveRoutes, rolesFor, safety, sleep, stamp, stopServers, urlFor } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -410,11 +410,14 @@ async function load(page, url) {
 }
 
 async function auditScreen(page, route, role) {
-  const url = urlFor(config, route.url, role);
+  let url = urlFor(config, route.url, role);
   const screen = { role, path: route.path, url, status: 'ok', triggers: [], sameDay: [], searches: [], dialogs: [], unmeasured: [], pageErrors: [] };
   const onErr = (e) => screen.pageErrors.push(e.message);
   page.on('pageerror', onErr);
   try {
+    // 준비 스크립트(routes.list의 setup)가 있으면 먼저 돌려 실제 주소를 받는다
+    url = await prepareRoute(config, page, route, role);
+    screen.url = url;
     await load(page, url);
     const base = await call(page, 'popupCount');
     // 창을 여는 단추

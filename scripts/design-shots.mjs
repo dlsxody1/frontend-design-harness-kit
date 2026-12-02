@@ -23,7 +23,7 @@ import { parseArgs } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { workingStateKey } from './lib/changes.mjs';
-import { applyPersona, contextOptions, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, statesFrom, stopServers, urlFor, widthsFrom, withState, settle, settleFor, resolveRoutes } from './lib/harness.mjs';
+import { applyPersona, prepareRoute, findRoute, contextOptions, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, statesFrom, stopServers, widthsFrom, withState, settle, settleFor, resolveRoutes } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -41,7 +41,11 @@ const config = loadConfig(values.config);
 const widths = widthsFrom(config, values.width ?? config.shotWidths);
 for (const r of values.route) if (!r.startsWith('/')) fail(`화면 경로는 /로 시작해야 합니다: ${r}\nGit Bash에서는 MSYS_NO_PATHCONV=1을 앞에 붙여 실행하세요.`);
 // 아무것도 주지 않으면 다른 점검처럼 설정 routes의 경로를 모두 찍는다(경로 변수에 예시 값이 없는 경로는 뺀다)
-if (values.route.length === 0 && values.story.length === 0) values.route = resolveRoutes(config).routes.map((r) => r.url);
+// 설정에 준비 스크립트(setup)가 있는 경로는 그 스크립트를 거쳐 연다
+const routeItems = new Map();
+if (values.route.length === 0 && values.story.length === 0) for (const r of resolveRoutes(config).routes) routeItems.set(r.url, r);
+else for (const r of values.route) routeItems.set(r, findRoute(config, r));
+values.route = [...routeItems.keys()];
 if (values.route.length === 0 && values.story.length === 0) fail('찍을 것이 없습니다. 설정 routes.list를 채우거나 --route, --story를 주세요.');
 if (values.story.length && !existsSync(resolve('.storybook'))) fail('Storybook 설정(.storybook/)이 없습니다. story는 Storybook을 들인 뒤에 찍을 수 있습니다.');
 
@@ -59,7 +63,7 @@ const cacheKey = (target, w) => (state ? `${state.key}|${target.kind}|${target.i
 const SUFFIXES = ['.png', '.axe.json', '.overflow.json'];
 
 const targets = [
-  ...values.route.flatMap((route) => statesFrom(config, values.states).map((s) => ({ kind: 'route', id: route, state: s, url: withState(config, urlFor(config, route, role), s) }))),
+  ...values.route.flatMap((route) => statesFrom(config, values.states).map((s) => ({ kind: 'route', id: route, state: s, route: routeItems.get(route) }))),
   ...values.story.map((id) => ({ kind: 'story', id, url: `${config.storybook.baseUrl}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story` })),
 ];
 // 모두 캐시에 있으면 서버를 띄우지 않는다
@@ -88,7 +92,8 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      await page.goto(target.url, { waitUntil: 'load' });
+      const url = target.kind === 'route' ? withState(config, await prepareRoute(config, page, target.route, role), target.state) : target.url;
+      await page.goto(url, { waitUntil: 'load' });
       await settle(page);
       const panel = target.kind === 'route' ? await setSidePanel(config, page, w.sidePanel) : 'n/a';
       // 다 기다리지 못하고 찍었으면(네트워크나 불러오는 중 표시가 끝나지 않음) 결과에 남긴다
@@ -109,7 +114,7 @@ try {
       await writeFile(join(outDir, `${file}.overflow.json`), JSON.stringify(overflow, null, 2));
       const count = (impact) => axe.violations.filter((v) => v.impact === impact).length;
       const shot = {
-        file: `${file}.png`, ...(settled ? {} : { settled: false }), kind: target.kind, id: target.id, ...(target.state ? { state: target.state } : {}), url: target.url, width: w, sidePanel: panel,
+        file: `${file}.png`, ...(settled ? {} : { settled: false }), kind: target.kind, id: target.id, ...(target.state ? { state: target.state } : {}), url, width: w, sidePanel: panel,
         axe: { critical: count('critical'), serious: count('serious'), moderate: count('moderate'), minor: count('minor') },
         overflow: { page: overflow.page.overflows, clipped: overflow.clipped.length, ellipsisInScroll: overflow.ellipsisInScroll.length, wrappedShort: overflow.wrappedShort.length },
         pageErrors: errors,

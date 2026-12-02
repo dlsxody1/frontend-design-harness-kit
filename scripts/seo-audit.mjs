@@ -12,7 +12,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { applyPersona, ensureServer, fail, loadConfig, resolveRoutes, stamp, stopServers, urlFor, settle } from './lib/harness.mjs';
+import { applyPersona, prepareRoute, ensureServer, fail, loadConfig, resolveRoutes, stamp, stopServers, settle } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -104,7 +104,7 @@ try {
     const page = await context.newPage();
     for (const route of routes) {
       try {
-        await page.goto(urlFor(config, route.url, null), { waitUntil: 'load' });
+        await page.goto(await prepareRoute(config, page, route, null), { waitUntil: 'load' });
         await settle(page);
         pages.push({ path: route.path, head: await page.evaluate(readHead) });
       } catch (e) {

@@ -10,6 +10,8 @@ export const DEFAULT_HOOKS = {
   claimWords: ['확인함', '확인했다', '통과', '점검했다', '검증했다'],
   evidenceTools: ['Bash', 'PowerShell', 'mcp__'],
   checklistMarker: '점검표:',
+  // 답에 바로 적는 점검표 항목 수의 상한. 넘으면 항목별 대조는 점검표 파일(project.outDir/checklist.md)에 적고 답에는 요약 한 줄만 둔다
+  checklistInlineMax: 4,
   screenCheckCommands: ['design-shots', 'slop-audit', 'responsive-audit', 'behavior-audit'],
   skills: [],
 };
