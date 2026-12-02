@@ -42,7 +42,7 @@
 
 ```bash
 # 1. 프로젝트 안에 하네스를 둔다
-git subtree add --prefix design-harness https://github.com/dlsxody1/frontend-design-harness main --squash
+git subtree add --prefix design-harness https://github.com/dlsxody1/frontend-design-harness-kit main --squash
 
 # 2. 점검 도구
 npm i -D @playwright/test @axe-core/playwright oxlint && npx playwright install chromium
