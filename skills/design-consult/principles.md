@@ -56,7 +56,8 @@
   - 바탕 그라데이션: 브랜드가 그라데이션을 자산으로 쓰는 경우(로고, 광고)와 랜딩의 첫 화면에서는 맞을 수 있다. 업무 화면 바탕에는 맞지 않는다. 그라데이션 글자는 읽기를 해치므로 어느 경우든 피한다.
   - 다크 모드: 오래 보는 도구, 어두운 곳에서 쓰는 제품이면 함께 만든다(`ui-design:dark-mode-design`).
 - 흔한 기본값: 보라와 파랑 그라데이션, Tailwind 기본 팔레트(`bg-blue-500`)를 그대로.
-- 설정: `background`(solid, gradient). 색 값은 토큰 파일(`tokens.file`)에 둔다(`ui-design:color-system`).
+- 고르는 법: 브랜드 색이 없으면 인상에 맞는 Color Hunt 태그에서 추천 팔레트를 받아 견본과 실제 화면으로 보인다(SKILL.md 3-1절, `scripts/find-palettes.mjs`). 팔레트의 4색을 그대로 쓰지 않고 역할을 붙이고 대비를 맞춘다.
+- 설정: `background`(solid, gradient), `palette`. 색 값은 토큰 파일(`tokens.file`)에 둔다(`ui-design:color-system`).
 
 ## 5. 글자
 

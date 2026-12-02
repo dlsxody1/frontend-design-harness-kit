@@ -18,7 +18,8 @@
     "seo": "node scripts/seo-audit.mjs",
     "refs": "node scripts/find-references.mjs",
     "bundle": "node scripts/bundle-budget.mjs",
-    "compare": "node scripts/design-compare.mjs"
+    "compare": "node scripts/design-compare.mjs",
+    "palettes": "node scripts/find-palettes.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

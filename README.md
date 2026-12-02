@@ -70,6 +70,7 @@ npm i -D @playwright/test @axe-core/playwright oxlint && npx playwright install 
 - 선택지마다 원리와 어떤 상황에 맞는지를 말한다. 예: "매일 오래 표를 보는 분들이라 한 화면에 더 많이 보이는 촘촘한 쪽이 맞습니다."
 - 취향이 분명한 사용자는 그 취향에서 출발하고, 잘 모르는 사용자에게는 맥락에 맞는 추천과 이유를 보인다.
 - 말로 고르기 어려우면 같은 화면을 두세 가지로 바꿔 찍어 나란히 보인다(`scripts/design-compare.mjs`).
+- 색은 추천 팔레트로 보인다. 브랜드 색이 있으면 거기서, 없으면 정한 인상에 맞는 [Color Hunt](https://colorhunt.co) 태그에서 후보를 받는다(`scripts/find-palettes.mjs`). 4색에 바탕, 글자, 주색 같은 역할을 붙이고, 대비 기준을 못 넘는 색은 조금 섞어 맞춘 뒤 견본과 실제 화면으로 보인다.
 - 하네스가 기본으로 막는 모양(둥근 모서리와 그림자, hover 들림, 바탕 그라데이션)도 사용자가 원하면 대가를 한 번 설명하고 바꾼다. 고른 값에 맞춰 린트와 slop-audit 기준이 함께 바뀐다.
 - 대비, 가짜 자료, 없는 링크, 주 단추 여럿은 취향이 아니라서 바꾸지 않는다.
 - 고른 것과 이유는 `docs/design-decisions.md`에 이력으로 쌓인다. 구현자는 이 표를 따르고, 평가자는 사용자가 고른 것을 AI 티로 깎지 않는다.
@@ -194,6 +195,7 @@ oxlint 내장 규칙도 예시 설정에서 켠다: `react-hooks/rules-of-hooks`
 | `scripts/plan-checks.mjs` | git diff(또는 `--files`)로 바뀐 범위의 수준(문구만, 화면, 공용 부품, 업무 규칙, 빌드 설정, 검색 노출, 전체)을 정하고 돌릴 점검, 맡길 작업자, 브리프에 넣을 규칙 번호를 낸다 | 콘솔, `--json` |
 | `scripts/final-report.mjs` | 바뀐 파일, 화면별 전후 캡처, 점검 요약, 조정자 메모를 모아 마지막 확인 페이지를 만든다 | `final-report.html`, `.json` |
 | `scripts/setup-apply.mjs` | 설치 질문의 답을 설정과 규칙의 팀 합의 자리에 적고, oxlint 설정에 하네스 플러그인과 규칙을 합친다 | `harness.config.json`, `rules/` |
+| `scripts/find-palettes.mjs` | Color Hunt 태그나 브랜드 색에서 팔레트 후보를 받아 역할을 붙이고 대비를 맞춰 견본 페이지와 화면 비교 변형을 만든다 | `palettes-<이름>/palettes.html`, `variants.json` |
 | `scripts/design-compare.mjs` | 디자인 상담에서 같은 화면을 변형(CSS 덧씌우기)마다 찍어 한 페이지에 나란히 놓는다 | `compare-<이름>/compare.html` |
 | `scripts/find-references.mjs` | Landingfolio 업종과 컴포넌트, What Was IT 분야와 RSS에서 레퍼런스 후보의 제목과 링크를 낸다. 캡처는 받지 않는다 | 콘솔, `--json` |
 | `scripts/check-syntax.mjs` | 하네스의 js를 `node --check`로 문법 검사 | 콘솔 |

@@ -13,6 +13,7 @@
 //   table: 'grid' | 'table' | 'both'        detail: 'drawer' | 'modal' | 'page'      paging: 'pages' | 'infinite' | 'all'
 //   density: 'compact' | 'normal' | 'comfortable'   corners: 'small' | 'round' | 'square'   icons: 'meaningful' | 'iconOnlyOk' | 'none'
 //   tone: 'trust' | 'friendly' | 'premium' | 'lively'   depth: 'flat' | 'layered'   background: 'solid' | 'gradient'   motion: 'state' | 'subtle'
+//   palette: { from: 'Color Hunt warm', url, roles: { canvas, surface, ink, line, primary, onPrimary, primarySoft } }   (find-palettes 견본의 역할별 색)
 //   designReasons: { corners: '사용자가 말한 이유' }   designBy: 'user' | 'recommended'
 //     디자인 상담(skills/design-consult)의 답. 고른 값에 맞춰 린트와 slop-audit 기준을 바꾸고(DESIGN_EFFECTS),
 //     결정 이력을 design.decisions에 쌓고 design.decisionsDoc(기본 docs/design-decisions.md)에 표로 쓴다
@@ -195,6 +196,15 @@ for (const key of DESIGN_KEYS) {
   const last = decisions.filter((d) => d.key === key).at(-1);
   if (last && last.value === a[key] && last.reason === reason) continue;
   decisions.push({ key, value: a[key], label: DESIGN[key][a[key]], reason, by: a.designBy ?? 'user', effects: designEffects[key] ?? [], date: today });
+}
+// 색: 고른 팔레트(design-consult 3-1절, find-palettes 견본의 역할별 색)
+if (a.palette?.roles?.primary) {
+  set('design.palette', a.palette);
+  const r = a.palette.roles;
+  const value = a.palette.url ?? [r.canvas, r.ink, r.primary].join(',');
+  const reason = a.designReasons?.palette ?? '';
+  const last = decisions.filter((d) => d.key === 'palette').at(-1);
+  if (!last || last.value !== value || last.reason !== reason) decisions.push({ key: 'palette', value, label: `주색 ${r.primary}, 바탕 ${r.canvas}, 글자 ${r.ink}${a.palette.from ? ` (${a.palette.from}${a.palette.url ? ` ${a.palette.url}` : ''})` : ''}`, reason, by: a.designBy ?? 'user', effects: [], date: today });
 }
 if (decisions.length) {
   config.design = { ...config.design, decisions };
@@ -575,7 +585,7 @@ if (f) {
 const decisionLines = [];
 if (config.design?.decisions?.length) {
   const docPath = resolve(dirname(configPath), config.design.decisionsDoc ?? 'docs/design-decisions.md');
-  const NAMES = { tone: '인상', density: '밀도', corners: '모서리', depth: '깊이(그림자, 카드)', background: '바탕', motion: '움직임', icons: '아이콘' };
+  const NAMES = { tone: '인상', density: '밀도', corners: '모서리', depth: '깊이(그림자, 카드)', background: '바탕', motion: '움직임', icons: '아이콘', palette: '색' };
   const START = '<!-- design-decisions:start (setup-apply가 쓴다. 이 사이는 고치지 않는다) -->';
   const END = '<!-- design-decisions:end -->';
   const cell = (s) => String(s || '-').replaceAll('|', '/');
@@ -591,7 +601,7 @@ if (config.design?.decisions?.length) {
     mkdirSync(dirname(docPath), { recursive: true });
     writeFileSync(docPath, next);
   }
-  for (const key of DESIGN_KEYS) {
+  for (const key of [...DESIGN_KEYS, 'palette']) {
     const last = config.design.decisions.filter((d) => d.key === key).at(-1);
     if (last) decisionLines.push(`${NAMES[key]}: ${last.label}${last.effects?.length ? ` (검사: ${last.effects.join(', ')})` : ''}`);
   }

@@ -70,6 +70,28 @@ principles.md 0절의 다섯 가지(누가, 얼마나 자주, 어디서, 무엇�
 ]
 ```
 
+## 3-1. 색은 추천 팔레트로 보인다
+
+색은 말로 고르기 가장 어렵다. 색 차례에서는 팔레트 후보를 직접 찾아 견본과 실제 화면으로 보인다.
+
+1. 브랜드 색이 있으면 그것에서 출발한다: `node design-harness/scripts/find-palettes.mjs --colors "<브랜드 색들>" --primary "<브랜드 주색>"`.
+2. 없으면 1절에서 정한 인상으로 Color Hunt(https://colorhunt.co) 태그를 두 개 고르고, 태그마다 후보 3~4개를 받는다: `find-palettes.mjs --tag <태그> --limit 4 --name <태그>`.
+
+   | 인상 | 태그(앞이 우선) |
+   | --- | --- |
+   | 믿음직함 | navy, blue, cold, sea |
+   | 친근함 | warm, pastel, cream, peach |
+   | 고급스러움 | dark, beige, gold, vintage |
+   | 활기 | happy, summer, spring, sunset |
+   | 자연, 건강 | nature, earth, green, sky |
+
+   어두운 화면이 기본인 제품이면 `--mode dark`를 붙인다.
+3. 스크립트가 팔레트마다 4색에 역할(바탕, 면, 글자, 선, 주색, 주색 위 글자, 주색 옅은 바탕)을 붙인다. 대비 기준(본문 4.5:1, 주색 3:1, 주색 위 글자 4.5:1)은 원리 고정이라, 못 넘는 색은 팔레트의 글자색이나 흰색 쪽으로 섞어 맞추고 바꾼 색을 견본에 적는다. 사용자에게는 "원래 색보다 조금 어둡게 맞췄다"처럼 말한다.
+4. 견본(`palettes-<이름>/palettes.html`)을 보이고 두세 개로 좁힌다. 견본에는 원본 4색, 역할별 색, 작은 화면 예시, 대비 수치가 있다.
+5. 좁힌 팔레트를 실제 화면에 입혀 본다: `design-compare.mjs --route <경로> --variants <palettes-<이름>/variants.json>`. 프로젝트 토큰 이름이 하네스 기본(`--color-canvas`, `--color-ink`, `--color-primary` 등)과 다르면 설정 `design.colorRoles`에 역할별 변수 이름을 먼저 적는다(예: create-next-app 기본이면 `{ "canvas": "--background", "ink": "--foreground" }`).
+6. 사용자가 고르면 토큰 파일에 넣을 CSS(견본의 "토큰 CSS")를 보이고, 좋다고 하면 토큰 파일을 고친다. 답 파일에 `palette`로 적는다(5절).
+7. 저장소에는 Color Hunt 팔레트 링크와 고른 색 값만 남긴다. Color Hunt는 한 번에 태그 페이지 하나만 연다(robots.txt와 약관은 2026-12-02에 확인했다).
+
 ## 4. 원리와 어긋나는 선택을 할 때
 
 - **취향과 상황의 항목**(principles.md 1~8절): 사용자가 맥락과 맞지 않아 보이는 것을 골라도 따른다. 고르기 전에 한 번만, 무엇을 얻고 무엇을 잃는지 말한다. 예: "그라데이션 바탕은 첫인상이 화려해지지만, 표가 많은 화면에서는 글자가 덜 또렷해 보일 수 있습니다. 그래도 쓰시겠어요?" 두 번 묻지 않는다.
@@ -88,6 +110,7 @@ principles.md 0절의 다섯 가지(누가, 얼마나 자주, 어디서, 무엇�
    | 바탕 | `background`: solid, gradient |
    | 움직임 | `motion`: state, subtle |
    | 아이콘 | `icons`: meaningful, iconOnlyOk, none |
+   | 색 | `palette`: { "from": "Color Hunt warm", "url": "팔레트 주소", "roles": { 견본의 역할별 색 } } |
    | 이유 | `designReasons`: { 항목 키: "사용자가 말한 이유나 맥락 한 줄" } |
    | 누가 골랐나 | `designBy`: "user"(사용자가 골랐다) 또는 "recommended"(추천을 받아들였다) |
 

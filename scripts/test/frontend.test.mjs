@@ -265,7 +265,7 @@ test('디자인 상담: 고른 값에 맞춰 린트와 slop 기준을 바꾸고,
       assert.equal(r.status, 0, r.stderr);
       return { out: r.stdout, config: JSON.parse(readFileSync(join(h, 'harness.config.json'), 'utf8')), doc: readFileSync(join(h, 'docs/design-decisions.md'), 'utf8') };
     };
-    const first = answer({ tone: 'friendly', corners: 'round', depth: 'layered', background: 'gradient', motion: 'subtle', icons: 'iconOnlyOk', designReasons: { corners: '동네 손님이 편하게 느꼈으면 함' }, designBy: 'user' }, '2026-12-02');
+    const first = answer({ tone: 'friendly', corners: 'round', depth: 'layered', background: 'gradient', motion: 'subtle', icons: 'iconOnlyOk', palette: { from: 'Color Hunt warm', url: 'https://colorhunt.co/palette/28301c323d259a7e3bd2cf9a', roles: { canvas: '#f8f8f0', ink: '#28301c', primary: '#9a7e3b' } }, designReasons: { corners: '동네 손님이 편하게 느꼈으면 함', palette: '가게 원목 인테리어와 맞춤' }, designBy: 'user' }, '2026-12-02');
     const c = first.config;
     assert.equal(c.lint['no-off-token-class'].maxRadius, '2xl');
     assert.deepEqual(c.lint['no-off-token-class'].allowShadowFiles, ['**']);
@@ -278,6 +278,8 @@ test('디자인 상담: 고른 값에 맞춰 린트와 slop 기준을 바꾸고,
     assert.match(c.design.corners, /둥근 모서리/);
     assert.match(first.doc, /\| 모서리 \| 둥근 모서리[^|]*\| 동네 손님이 편하게 느꼈으면 함 \| 사용자가 고름 \|/);
     assert.match(first.out, /디자인 결정:/);
+    assert.ok(first.doc.includes('| 색 | 주색 #9a7e3b, 바탕 #f8f8f0, 글자 #28301c (Color Hunt warm https://colorhunt.co/palette/28301c323d259a7e3bd2cf9a) | 가게 원목 인테리어와 맞춤 |'), first.doc);
+    assert.equal(c.design.palette.roles.primary, '#9a7e3b');
     // 사람이 문서에 덧붙인 글은 다시 돌려도 남는다
     writeFileSync(join(h, 'docs/design-decisions.md'), `${first.doc}\n## 메모\n\n사장님이 초록을 좋아함\n`);
     // 결과를 보고 모서리와 움직임만 되돌린다: 검사 값이 되돌아가고, 이력은 새 줄로 쌓인다
