@@ -28,8 +28,8 @@
 //   lint: { apply: true, configPath: '.oxlintrc.json', level: 'warn' | 'error', errorRules: ['no-dashed-border', ...] }
 //     oxlint 설정 파일을 만들거나 하네스 플러그인, settings, design/* 규칙을 합친다. 이미 있는 다른 규칙과 플러그인은 그대로 둔다.
 //     처음에는 level(기본 warn)로 넣고, 첫 실행에서 위반이 0인 규칙을 errorRules로 주어 다시 돌리면 error로 올린다.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -299,6 +299,9 @@ if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
     const plugin = pluginRel.startsWith('.') ? pluginRel : `./${pluginRel}`;
     rc.jsPlugins = [...new Set([...(rc.jsPlugins ?? []).filter((p) => !p.endsWith('design-harness-plugin.js')), plugin])];
     rc.settings = { ...rc.settings, harness: { ...rc.settings?.harness, config: toPosix(relative(rcDir, configPath)) } };
+    // 프로젝트 안에 둔 하네스 자신(표본 앱, 템플릿, 스크립트)은 프로젝트 린트에서 뺀다
+    const harnessFromRc = toPosix(relative(rcDir, harnessRoot));
+    if (harnessFromRc && !harnessFromRc.startsWith('..') && !isAbsolute(harnessFromRc)) rc.ignorePatterns = [...new Set([...(rc.ignorePatterns ?? []), `${harnessFromRc}/**`])];
     rc.rules = { ...rc.rules };
     const level = a.lint.level ?? 'warn';
     const errorRules = new Set(a.lint.errorRules ?? []);
@@ -333,6 +336,167 @@ if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
   lintReport.push('ESLint: eslint.config에 `import design from "./design-harness/lint/design-harness-plugin.js"`와 `plugins: { design }`, lint/oxlintrc.example.json의 design/* 규칙을 손으로 넣는다(하네스는 oxlint로만 시험했다).');
 }
 
+// ---------- 프로젝트 구조 찾기 ----------
+// 설정이 아직 예시 값(표본 앱의 src/pages, /admin/users)이면 프로젝트에서 찾은 값으로 바꾼다. 팀이 고친 값은 건드리지 않는다.
+const discovered = [];
+{
+  const example = JSON.parse(readFileSync(join(harnessRoot, 'harness.config.example.json'), 'utf8'));
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const root = dirname(configPath);
+  const hasSrc = existsSync(join(root, 'src'));
+  const pre = hasSrc ? 'src/' : '';
+  const appDir = ['src/app', 'app'].find((d) => existsSync(join(root, d)));
+  const isNext = (config.frontend?.framework ?? f?.framework) === 'next';
+  if (same(config.project?.srcDir, example.project?.srcDir) && !hasSrc) {
+    config.project.srcDir = '.';
+    discovered.push('project.srcDir: . (src 폴더 없음)');
+  }
+  if (isNext && appDir) {
+    if (same(config.project?.screenGlobs, example.project?.screenGlobs)) {
+      config.project.screenGlobs = [`${appDir}/**/*.tsx`, `${pre}features/**/*.tsx`];
+      discovered.push(`project.screenGlobs: ${config.project.screenGlobs.join(', ')}`);
+    }
+    if (same(config.project?.sharedComponentGlobs, example.project?.sharedComponentGlobs) && pre === '') {
+      config.project.sharedComponentGlobs = ['components/**/*.tsx'];
+      discovered.push('project.sharedComponentGlobs: components/**/*.tsx');
+    }
+    if (same(config.routes?.list, example.routes?.list)) {
+      // app/**/page.tsx → 경로. (무리)는 주소에 없고, _폴더와 @슬롯은 경로가 아니고, [id]는 :id, [...slug]는 열 수 없어 뺀다
+      const pages = [];
+      const walk = (dir, segs) => {
+        for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
+          if (e.isDirectory()) {
+            if (e.name.startsWith('_') || e.name.startsWith('@') || e.name === 'api') continue;
+            const seg = /^\(.*\)$/.test(e.name) ? null : e.name.replace(/^\[\[?\.\.\..*\]\]?$/, '*').replace(/^\[(.+)\]$/, ':$1');
+            walk(`${dir}/${e.name}`, seg === null ? segs : [...segs, seg]);
+          } else if (/^page\.(tsx|jsx|ts|js|mdx)$/.test(e.name)) pages.push({ path: `/${segs.join('/')}`, source: `${dir}/${e.name}` });
+        }
+      };
+      walk(appDir, []);
+      const withRoles = (p) => (config.persona?.method && config.persona.method !== 'none' && config.persona.roles?.length ? { ...p, roles: config.persona.roles } : p);
+      config.routes.list = pages.filter((p) => !p.path.includes('*')).map(withRoles);
+      discovered.push(`routes.list: ${appDir}의 page 파일에서 ${config.routes.list.length}개(${config.routes.list.map((p) => p.path).join(', ')})`);
+      const params = [...new Set(config.routes.list.flatMap((p) => p.path.match(/:[^/]+/g) ?? []))].filter((p) => !(p in (config.routes.params ?? {})));
+      if (params.length) discovered.push(`routes.params에 ${params.join(', ')}의 예시 값을 넣어야 그 경로를 연다`);
+    }
+  } else if (config.persona?.method === 'none' && same(config.routes?.list, example.routes?.list)) {
+    discovered.push('routes.list가 아직 예시 값(표본 앱)이다. 라우트 파일을 routes.fromFile에 적거나 list를 손으로 고친다');
+  }
+}
+
+// ---------- 하네스 격리 ----------
+// 하네스를 프로젝트 안(design-harness/)에 두면 프로젝트의 도구가 하네스 파일까지 읽는다:
+// tsconfig의 "**/*.ts"가 템플릿을 타입 검사해 빌드가 깨지고, ESLint가 하네스 코드를 검사하고,
+// Tailwind 4가 하네스 문서와 표본 앱의 클래스를 제품 CSS에 넣는다(Next 투두 앱 시험에서 CSS 16KB가 28KB로).
+// 설정 파일은 글자 단위로 끼워 넣어 주석과 모양을 지킨다. 끼울 자리를 못 찾으면 고치지 않고 손으로 할 줄을 알린다.
+const isolation = [];
+const projectRoot = dirname(configPath);
+const harnessRel = toPosix(relative(projectRoot, harnessRoot));
+const write = (path, text) => {
+  if (!values['dry-run']) writeFileSync(path, text);
+};
+const fromRoot = (p) => toPosix(relative(projectRoot, p));
+// JSONC(주석, 끝 쉼표)를 읽기만 한다. 문자열 안의 // 와 /* 는 그대로 둔다
+const parseJsonc = (text) => JSON.parse(text.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, s) => s ?? '').replace(/,(\s*[}\]])/g, '$1'));
+if (harnessRel && !harnessRel.startsWith('..') && !isAbsolute(harnessRel) && answers.isolate !== false) {
+  const top = harnessRel.split('/')[0];
+  const rootFiles = readdirSync(projectRoot);
+  // 1) tsconfig: include가 프로젝트 전체("**/*.ts", ".")를 덮을 때만 exclude에 하네스 폴더를 더한다
+  for (const name of rootFiles.filter((n) => /^tsconfig(\..+)?\.json$/.test(n))) {
+    const path = join(projectRoot, name);
+    const text = readFileSync(path, 'utf8');
+    let ts;
+    try {
+      ts = parseJsonc(text);
+    } catch {
+      isolation.push(`${name}: 읽지 못했다. exclude에 "${harnessRel}"를 손으로 더한다`);
+      continue;
+    }
+    if (Array.isArray(ts.files) && ts.files.length === 0 && !ts.include) continue; // references만 있는 뿌리 설정
+    const covers = !ts.include || ts.include.some((p) => /^(\*\*|\*|\.\/?\*\*|\.|\.\/)(\/|$)/.test(p) || p.split('/')[0] === top);
+    if (!covers || (ts.exclude ?? []).some((p) => p.replace(/\/\*\*$/, '') === harnessRel)) continue;
+    let next = null;
+    if (/"exclude"\s*:\s*\[/.test(text)) next = text.replace(/("exclude"\s*:\s*\[)(\s*)/, (m, head, ws) => `${head}${ws}"${harnessRel}",${ws || ' '}`);
+    // exclude가 없으면 기본값(node_modules 등)이 사라지지 않게 node_modules를 함께 적는다
+    else if (/"include"\s*:\s*\[[\s\S]*?\]/.test(text)) next = text.replace(/("include"\s*:\s*\[[\s\S]*?\])/, `$1,\n  "exclude": ["node_modules", "${harnessRel}"]`);
+    else next = text.replace(/^(\s*\{)/, `$1\n  "exclude": ["node_modules", "${harnessRel}"],`);
+    try {
+      parseJsonc(next);
+      write(path, next);
+      isolation.push(`${name}: exclude에 "${harnessRel}"를 더했다(하네스 템플릿과 표본 앱을 타입 검사하지 않게)`);
+    } catch {
+      isolation.push(`${name}: 끼울 자리를 찾지 못했다. exclude에 "${harnessRel}"를 손으로 더한다`);
+    }
+  }
+  // 2) ESLint: 평면 설정(eslint.config.*)의 globalIgnores나 배열 맨 앞에 ignores를 끼운다. 옛 설정은 .eslintignore
+  const flat = rootFiles.find((n) => /^eslint\.config\.(js|mjs|cjs|ts|mts|cts)$/.test(n));
+  if (flat) {
+    const path = join(projectRoot, flat);
+    const text = readFileSync(path, 'utf8');
+    if (text.includes(`${harnessRel}/**`)) {
+      // 이미 있다
+    } else if (/globalIgnores\(\s*\[/.test(text)) {
+      write(path, text.replace(/(globalIgnores\(\s*\[)/, `$1\n    "${harnessRel}/**",`));
+      isolation.push(`${flat}: globalIgnores에 "${harnessRel}/**"를 더했다`);
+    } else if (/export\s+default\s+\[/.test(text)) {
+      write(path, text.replace(/(export\s+default\s+\[)/, `$1\n  { ignores: ["${harnessRel}/**"] },`));
+      isolation.push(`${flat}: 맨 앞에 { ignores: ["${harnessRel}/**"] }를 더했다`);
+    } else isolation.push(`${flat}: 끼울 자리를 찾지 못했다. 설정 배열 맨 앞에 { ignores: ["${harnessRel}/**"] }를 손으로 더한다`);
+  } else if (rootFiles.some((n) => /^\.eslintrc/.test(n))) {
+    const path = join(projectRoot, '.eslintignore');
+    const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+    if (!text.split(/\r?\n/).includes(`${harnessRel}/`)) {
+      write(path, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${harnessRel}/\n`);
+      isolation.push(`.eslintignore: "${harnessRel}/"를 더했다`);
+    }
+  }
+  // 3) Tailwind 4: 자동 탐색이 하네스 파일의 클래스를 제품 CSS에 넣지 않게 @source not을 더한다(4.1부터)
+  const pkgPath = join(projectRoot, 'package.json');
+  const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : {};
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  const tw = /(\d+)\.(\d+)/.exec(deps.tailwindcss ?? '');
+  if (tw && Number(tw[1]) >= 4) {
+    const skip = new Set(['node_modules', '.next', 'dist', 'build', 'out', '.git', top, '.design-review']);
+    const cssFiles = [];
+    const walk = (dir, depth) => {
+      if (depth > 5) return;
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) {
+          if (!skip.has(e.name) && !e.name.startsWith('.')) walk(join(dir, e.name), depth + 1);
+        } else if (/\.css$/.test(e.name)) cssFiles.push(join(dir, e.name));
+      }
+    };
+    walk(projectRoot, 0);
+    for (const path of cssFiles) {
+      const text = readFileSync(path, 'utf8');
+      const m = /^@import\s+["']tailwindcss["'][^;\n]*;[^\S\r\n]*(\r?\n)?/m.exec(text);
+      if (!m) continue;
+      if (Number(tw[1]) === 4 && Number(tw[2]) < 1) {
+        isolation.push(`${fromRoot(path)}: Tailwind ${tw[0]}은 @source not이 없다. 4.1 이상으로 올리거나 하네스를 프로젝트 밖에 둔다`);
+        continue;
+      }
+      const fromCss = toPosix(relative(dirname(path), harnessRoot));
+      if (text.includes(`@source not "${fromCss}"`)) continue;
+      const eol = m[1] ?? '\n';
+      write(path, `${text.slice(0, m.index + m[0].length)}${m[1] ? '' : eol}@source not "${fromCss}";${eol}${text.slice(m.index + m[0].length)}`);
+      isolation.push(`${fromRoot(path)}: @source not "${fromCss}"를 더했다(하네스 문서와 표본 앱의 클래스가 제품 CSS에 들어가지 않게)`);
+    }
+  }
+  // 4) 시험 도구: 기본 include가 프로젝트 전체라 하네스의 시험 파일(node:test)과 표본 앱 시험을 집는다. 설정 모양이 제각각이라 알리기만 한다
+  if (deps.vitest) {
+    const vc = rootFiles.find((n) => /^vite(st)?\.config\.(ts|mts|js|mjs)$/.test(n));
+    const vcText = vc ? readFileSync(join(projectRoot, vc), 'utf8') : '';
+    if (!/include\s*:/.test(vcText) && !vcText.includes(harnessRel)) isolation.push(`vitest: ${vc ?? 'vitest.config'}의 test.exclude에 [...configDefaults.exclude, "${harnessRel}/**"]를 더한다(손으로)`);
+  }
+  if (deps.jest && !JSON.stringify(pkg.jest ?? {}).includes(harnessRel)) isolation.push(`jest: testPathIgnorePatterns에 "<rootDir>/${harnessRel}/"를 더한다(손으로)`);
+  const prettierIgnore = join(projectRoot, '.prettierignore');
+  if (existsSync(prettierIgnore) && !readFileSync(prettierIgnore, 'utf8').includes(harnessRel)) {
+    const text = readFileSync(prettierIgnore, 'utf8');
+    write(prettierIgnore, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${harnessRel}/\n`);
+    isolation.push(`.prettierignore: "${harnessRel}/"를 더했다`);
+  }
+}
+
 // 복사할 템플릿(templates/frontend). 복사는 사람이나 harness-setup 스킬이 한다
 const templates = [];
 if (f) {
@@ -347,5 +511,7 @@ console.log(`설정: ${relative(process.cwd(), configPath) || configPath}${value
 console.log(`적은 키: ${[...new Set(written.map((w) => w.split('.')[0]))].join(', ') || '없음'}`);
 console.log(`규칙에 적은 팀 합의: ${rulesWritten.length ? `\n  ${rulesWritten.join('\n  ')}` : '없음'}`);
 if (lintReport.length) console.log(`린트:\n  ${lintReport.join('\n  ')}`);
+if (discovered.length) console.log(`프로젝트에서 찾아 넣은 값:\n  ${discovered.join('\n  ')}`);
+if (isolation.length) console.log(`하네스 격리(프로젝트 도구가 ${harnessRel}/를 읽지 않게):\n  ${isolation.join('\n  ')}`);
 if (templates.length) console.log(`복사할 템플릿(design-harness/ 아래):\n  ${templates.join('\n  ')}`);
 console.log(`setup.completed = ${today}. 다음부터 harness-setup은 다시 묻지 않는다(다시 하려면 이 키를 지우거나 "다시 설정"을 요청한다).`);

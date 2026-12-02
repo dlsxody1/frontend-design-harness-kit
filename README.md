@@ -79,7 +79,11 @@ npm i -D @playwright/test @axe-core/playwright oxlint && npx playwright install 
 - 포커스와 선택 모양은 기존 시스템을 따른다.
 - React Compiler 사용 여부는 package.json에서 찾는다. `src/`가 없는 Next, 서버 컴포넌트, `lib/`의 훅도 오탐하지 않는다.
 - 린트는 처음에 모두 `warn`으로 들어가고, 위반이 0이 된 규칙부터 `error`로 올린다.
+- 하네스 폴더는 프로젝트 도구에서 뺀다. 설치 스크립트가 tsconfig `exclude`, ESLint `globalIgnores`, oxlint `ignorePatterns`, Tailwind 4 `@source not`에 끼워 넣는다. 빼지 않으면 `next build`가 하네스 템플릿을 타입 검사하다 깨지고, 하네스 문서의 클래스가 제품 CSS에 들어간다.
+- Next면 `app/**/page.tsx`에서 점검할 경로를 찾아 설정에 넣는다.
+- 설정을 마치면 점검을 한 번 모두 돌려 지금 있는 문제를 `.design-review/baseline.md`에 남긴다. 앞으로의 변경이 새로 만든 문제와 원래 있던 문제를 가르는 기준이다.
 - 공개 저장소 shadcn-admin(파일 224개)에서 설치부터 린트까지 시험했는데 린트는 1초 안에 끝났다.
+- create-next-app 16으로 만든 작은 투두 앱에 깔아 설치부터 빌드, 린트, 화면 점검 다섯 가지와 번들 예산까지 돌렸다. 대충 짠 코드의 effect 안 불러오기, 파생 상태, 기본 팔레트, 그라데이션 글자, 이모지, 틀에 박힌 문구, 이름표 없는 입력 칸, 생성기 기본 메타 문구를 모두 잡았다.
 
 ## 쓰는 흐름
 

@@ -141,7 +141,8 @@ test('설치 질문 8차: frontend를 적고 라이브러리 규약과 A7, F2에
     assert.ok(config.frontend.layers.length >= 4, '층은 예시 값을 둔다');
     const arch = readFileSync(join(h, 'design-harness/rules/architecture.md'), 'utf8');
     assert.match(arch, /- \*\*TanStack Query\*\*[\s\S]*?\n {2}- 이 팀의 합의: 이 프로젝트의 선택: TanStack Query/);
-    assert.match(arch, /- \*\*Zustand\*\*.*\n {2}- 이 팀의 합의: 이 프로젝트의 선택: Zustand/);
+    // Windows 체크아웃(core.autocrlf)에서는 규칙 문서가 CRLF다
+    assert.match(arch, /- \*\*Zustand\*\*.*\r?\n {2}- 이 팀의 합의: 이 프로젝트의 선택: Zustand/);
     const a7 = arch.slice(arch.indexOf('## A7.'), arch.indexOf('## 라이브러리별 규약'));
     assert.match(a7, /- 이 팀의 합의: 프레임워크는 Next\.js/);
     assert.match(readFileSync(join(h, 'design-harness/rules/performance.md'), 'utf8'), /- 이 팀의 합의: React Compiler를 쓰지 않는다/);
@@ -194,6 +195,53 @@ test('기존 디자인 시스템: components.json의 부품 폴더를 모양 규
     assert.equal(config.lint['no-heavy-focus-style'].enabled, false);
     assert.match(config.lint['no-hardcoded-style'].hint, /src\/styles\/theme\.css/);
     assert.match(readFileSync(join(h, 'design-harness/rules/appearance.md'), 'utf8'), /- 이 팀의 합의: 기존 디자인 시스템의 포커스와 선택 모양을 따른다/);
+  } finally {
+    rmSync(h, { recursive: true, force: true });
+  }
+});
+
+test('기존 Next 프로젝트: 하네스 폴더를 tsconfig, ESLint, oxlint, Tailwind에서 빼고, app의 page 파일에서 경로를 찾는다', () => {
+  const h = mkdtempSync(join(tmpdir(), 'design-setup-next-'));
+  const put = (rel, text) => {
+    mkdirSync(dirname(join(h, rel)), { recursive: true });
+    writeFileSync(join(h, rel), text);
+  };
+  try {
+    const harnessRoot = join(scripts, '..');
+    for (const rel of ['scripts/setup-apply.mjs', 'harness.config.example.json', 'rules/architecture.md', 'rules/performance.md', 'lint/oxlintrc.example.json']) put(join('design-harness', rel), readFileSync(join(harnessRoot, rel)));
+    // create-next-app 16의 기본 파일 모양
+    put('package.json', JSON.stringify({ name: 'todo', dependencies: { next: '16.4.6' }, devDependencies: { oxlint: '1', tailwindcss: '4.3.3' } }));
+    put('tsconfig.json', '{\n  "compilerOptions": { "strict": true },\n  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],\n  "exclude": ["node_modules"]\n}\n');
+    // 주석이 있고 src만 덮는 설정은 건드리지 않는다
+    put('tsconfig.app.json', '{\n  /* 앱 */\n  "compilerOptions": {},\n  "include": ["src"]\n}\n');
+    put('eslint.config.mjs', 'import { defineConfig, globalIgnores } from "eslint/config";\n\nexport default defineConfig([\n  globalIgnores([\n    ".next/**",\n  ]),\n]);\n');
+    put('src/app/globals.css', '@import "tailwindcss";\n\n:root {\n  --background: #fff;\n}\n');
+    put('src/app/page.tsx', 'export default function P() { return null }');
+    put('src/app/(marketing)/about/page.tsx', 'export default function P() { return null }');
+    put('src/app/posts/[id]/page.tsx', 'export default function P() { return null }');
+    put('src/app/docs/[...slug]/page.tsx', 'export default function P() { return null }');
+    put('src/app/_parts/page.tsx', 'export default function P() { return null }');
+    put('src/app/api/todos/route.ts', 'export function GET() {}');
+    put('answers.json', JSON.stringify({ tools: { lint: 'oxlint' }, lint: { apply: true }, persona: { method: 'none' }, frontend: { framework: 'next', seo: true, serverState: 'none', clientState: 'none' } }));
+    const apply = () => spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', '2026-12-02'], { cwd: h, encoding: 'utf8' });
+    const r = apply();
+    assert.equal(r.status, 0, r.stderr);
+    const read = (rel) => readFileSync(join(h, rel), 'utf8');
+    assert.deepEqual(JSON.parse(read('tsconfig.json')).exclude, ['design-harness', 'node_modules'], 'next build가 하네스 템플릿을 타입 검사하지 않게');
+    assert.equal(read('tsconfig.app.json'), '{\n  /* 앱 */\n  "compilerOptions": {},\n  "include": ["src"]\n}\n', 'src만 덮으면 그대로');
+    assert.match(read('eslint.config.mjs'), /globalIgnores\(\[\n {4}"design-harness\/\*\*",\n {4}"\.next\/\*\*",/);
+    assert.match(read('src/app/globals.css'), /^@import "tailwindcss";\n@source not "\.\.\/\.\.\/design-harness";\n/);
+    assert.deepEqual(JSON.parse(read('.oxlintrc.json')).ignorePatterns, ['design-harness/**']);
+    const config = JSON.parse(read('harness.config.json'));
+    assert.deepEqual(config.routes.list.map((x) => x.path).sort(), ['/', '/about', '/posts/:id'], '(무리)는 주소에서 빠지고, [...slug]와 _폴더와 api는 열지 않는다');
+    assert.ok(config.routes.list.every((x) => !x.roles), '역할 전환이 없으면 역할을 적지 않는다');
+    assert.deepEqual(config.project.screenGlobs, ['src/app/**/*.tsx', 'src/features/**/*.tsx']);
+    assert.match(r.stdout, /하네스 격리/);
+    // 다시 돌려도 두 번 끼우지 않는다
+    assert.equal(apply().status, 0);
+    assert.deepEqual(JSON.parse(read('tsconfig.json')).exclude, ['design-harness', 'node_modules']);
+    assert.equal(read('eslint.config.mjs').split('design-harness/**').length, 2);
+    assert.equal(read('src/app/globals.css').split('@source not').length, 2);
   } finally {
     rmSync(h, { recursive: true, force: true });
   }

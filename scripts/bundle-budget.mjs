@@ -6,7 +6,7 @@
 //
 // 첫 화면
 //   vite: dist/index.html이 직접 부르는 <script src>와 <link rel="modulepreload">의 js 합
-//   next: .next/build-manifest.json의 rootMainFiles와 경로별 파일(app-build-manifest.json의 page, pages의 _app) 가운데 가장 큰 경로의 합
+//   next: .next/build-manifest.json의 rootMainFiles와 경로별 파일(app-build-manifest.json, Next 16부터는 server/app/**/page_client-reference-manifest.js의 entryJSFiles, 없으면 pages의 _app) 가운데 가장 큰 경로의 합
 // 설정: frontend.bundleBudget { dir, initialKb, chunkKb }, frontend.framework. 넘으면 끝 상태 1로 끝난다.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -56,6 +56,31 @@ const walk = (d, out = []) => {
   return out;
 };
 
+// App Router 경로별 첫 조각: { '/': ['static/chunks/a.js', ...] }. _not-found, _global-error 같은 내장 경로는 뺀다
+function appRouteEntries(appDir) {
+  const out = {};
+  if (!existsSync(appDir)) return out;
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name === 'page_client-reference-manifest.js') {
+        const route = `/${relative(appDir, d).split(/[\\/]/).filter(Boolean).join('/')}`;
+        if (/\/_(not-found|global-error)/.test(route)) continue;
+        const m = /"entryJSFiles"\s*:\s*(\{[^}]*\})/.exec(readFileSync(p, 'utf8'));
+        if (!m) continue;
+        try {
+          out[route] = [...new Set(Object.values(JSON.parse(m[1])).flat())];
+        } catch {
+          // 꼴이 바뀐 판이면 건너뛴다(rootMainFiles만 본다)
+        }
+      }
+    }
+  };
+  walk(appDir);
+  return out;
+}
+
 let initialFiles = [];
 const notes = [];
 if (framework === 'next') {
@@ -67,6 +92,10 @@ if (framework === 'next') {
     const base = root.rootMainFiles ?? [];
     const routes = { ...Object.fromEntries(Object.entries(root.pages ?? {}).filter(([k]) => k === '/_app')) };
     if (existsSync(am)) Object.assign(routes, JSON.parse(readFileSync(am, 'utf8')).pages ?? {});
+    // Next 16부터는 app-build-manifest.json이 없다. 경로마다 server/app/**/page_client-reference-manifest.js의
+    // entryJSFiles(레이아웃과 페이지가 처음 받는 조각)를 읽는다
+    else Object.assign(routes, appRouteEntries(join(dir, 'server', 'app')));
+    if (Object.keys(routes).some((k) => k !== '/_app')) delete routes['/_app'];
     let best = [];
     let bestSize = -1;
     for (const [route, files] of Object.entries(routes)) {

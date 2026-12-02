@@ -5,7 +5,7 @@
 //   node design-harness/scripts/design-shots.mjs --story button--primary --width wide --name button
 //
 // 인자
-//   --route <경로>   찍을 화면 경로(여러 번). devServer.baseUrl에서 연다
+//   --route <경로>   찍을 화면 경로(여러 번). devServer.baseUrl에서 연다. --route와 --story를 모두 빼면 설정 routes 전부
 //   --story <id>     찍을 story id(여러 번). storybook.baseUrl의 iframe으로 연다
 //   --width <이름>   설정 widths의 이름(여러 번). 기본은 설정 shotWidths
 //   --role <역할>    목 계정 역할. 기본은 persona.roles의 첫 역할
@@ -23,7 +23,7 @@ import { parseArgs } from 'node:util';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { workingStateKey } from './lib/changes.mjs';
-import { applyPersona, contextOptions, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, statesFrom, stopServers, urlFor, widthsFrom, withState, settle, settleFor } from './lib/harness.mjs';
+import { applyPersona, contextOptions, ensureServer, fail, fileSafe, loadConfig, measureOverflow, setSidePanel, stamp, statesFrom, stopServers, urlFor, widthsFrom, withState, settle, settleFor, resolveRoutes } from './lib/harness.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -40,7 +40,9 @@ const { values } = parseArgs({
 const config = loadConfig(values.config);
 const widths = widthsFrom(config, values.width ?? config.shotWidths);
 for (const r of values.route) if (!r.startsWith('/')) fail(`화면 경로는 /로 시작해야 합니다: ${r}\nGit Bash에서는 MSYS_NO_PATHCONV=1을 앞에 붙여 실행하세요.`);
-if (values.route.length === 0 && values.story.length === 0) fail('찍을 것이 없습니다. --route나 --story를 주세요.');
+// 아무것도 주지 않으면 다른 점검처럼 설정 routes의 경로를 모두 찍는다(경로 변수에 예시 값이 없는 경로는 뺀다)
+if (values.route.length === 0 && values.story.length === 0) values.route = resolveRoutes(config).routes.map((r) => r.url);
+if (values.route.length === 0 && values.story.length === 0) fail('찍을 것이 없습니다. 설정 routes.list를 채우거나 --route, --story를 주세요.');
 if (values.story.length && !existsSync(resolve('.storybook'))) fail('Storybook 설정(.storybook/)이 없습니다. story는 Storybook을 들인 뒤에 찍을 수 있습니다.');
 
 const role = values.role ?? config.persona?.roles?.[0] ?? null;
