@@ -59,6 +59,7 @@ npm i -D @playwright/test @axe-core/playwright oxlint && npx playwright install 
 | [designer-skills](https://github.com/Owl-Listener/designer-skills) | 디자인 시스템, 구현, 평가 | `/plugin marketplace add owl-listener/designer-skills` |
 | [impeccable](https://github.com/pbakaus/impeccable) | AI 티 평가, 모바일 구조 | `/plugin marketplace add pbakaus/impeccable` |
 | [claude-seo](https://github.com/AgriciDaniel/claude-seo) (선택) | 검색 노출 메타데이터 | `/plugin marketplace add AgriciDaniel/claude-seo` |
+| [taste-skill](https://github.com/Leonxlnx/taste-skill) (선택) | 랜딩페이지와 회사 사이트. 랜딩 경로에서는 부딪히는 항목(바탕 효과, hover 들림, 카드 도식)만 이 스킬을 따른다 | `/plugin marketplace add Leonxlnx/taste-skill` |
 
 플러그인별 `/plugin install` 명령과 단계별 스킬 쓰임은 [skills-map.md](skills-map.md) 10절에 있다.
 

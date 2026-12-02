@@ -74,6 +74,9 @@ function relPath(context) {
   return relative(cwd, file).replaceAll('\\', '/');
 }
 
+// 랜딩 파일(설정 landing.files)인가. 랜딩은 taste-skill 규칙을 따르는 항목이 있다(rules/anti-patterns.md "랜딩 예외")
+const isLandingFile = (context) => matchAny(relPath(context), harnessConfig(context)?.landing?.files);
+
 // 이 파일에 규칙을 적용하는가
 function applies(context, opts) {
   if (opts.enabled === false) return false;
@@ -997,7 +1000,9 @@ const noOffTokenClass = rule(
   (context, opts) => {
     const theme = themeNames(context);
     const colors = theme?.color ?? new Set();
-    const shadowOk = matchAny(relPath(context), opts.allowShadowFiles);
+    // 랜딩 파일은 모서리와 그림자(X4)를 taste-skill에 맡긴다. 기본 팔레트와 토큰 밖 색(X10)은 그대로 잡는다
+    const landing = isLandingFile(context);
+    const shadowOk = landing || matchAny(relPath(context), opts.allowShadowFiles);
     const maxRadius = RADIUS_STEPS.indexOf(opts.maxRadius === 'DEFAULT' ? '' : opts.maxRadius);
     const problem = (t) => {
       const { utility } = splitClass(t);
@@ -1006,6 +1011,7 @@ const noOffTokenClass = rule(
       const r = u.match(/^rounded(?:-(?:[trblse]|tl|tr|br|bl|ss|se|es|ee|s|e))?(?:-(.+))?$/);
       if (r) {
         const step = r[1] ?? '';
+        if (landing) return null;
         if (step === 'full') return opts.allowFull ? null : `${t}: 둥근 모서리 full(X4)`;
         if (theme?.radius?.has(step) || step.startsWith('[')) return null;
         const i = RADIUS_STEPS.indexOf(step);
@@ -1059,9 +1065,11 @@ const SLOP_CLASS = {
 };
 const noSlopPattern = rule(
   'no-slop-pattern',
-  { ...CLASS_DEFAULTS, files: SCREEN_FILES, exclude: EXCLUDE_TESTS, allow: [], patterns: {}, accentBorderMinPx: 3 },
+  { ...CLASS_DEFAULTS, files: SCREEN_FILES, exclude: EXCLUDE_TESTS, allow: [], patterns: {}, accentBorderMinPx: 3, landingRelax: ['gradient', 'backdrop', 'hoverTransform', 'transitionAll'] },
   (context, opts) => {
-    const on = (k) => opts.patterns?.[k] !== false;
+    // 랜딩 파일은 바탕 그라데이션, 유리 효과, hover 들림, transition-all을 taste-skill에 맡긴다. 그라데이션 글자와 이모지, 대문자 머리말은 그대로 잡는다
+    const landing = isLandingFile(context) ? new Set(opts.landingRelax) : new Set();
+    const on = (k) => opts.patterns?.[k] !== false && !landing.has(k);
     const accent = (u) => {
       const m = u.match(/^border-[lrse]-(\d+)$/) ?? u.match(/^border-[lrse]-\[(\d+(?:\.\d+)?)px\]$/);
       return m && Number(m[1]) >= opts.accentBorderMinPx;

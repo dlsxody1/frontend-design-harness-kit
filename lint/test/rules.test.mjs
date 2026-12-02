@@ -259,3 +259,21 @@ test('Compiler 설정이 비면 package.json으로 정하고, 못 찾으면 꺼�
   assert.equal(detectOff.filter((d) => d.rule === 'no-manual-memo').length, 0, JSON.stringify(detectOff));
   assert.equal(detectOn.filter((d) => d.rule === 'no-manual-memo').length, 1, JSON.stringify(detectOn));
 });
+
+test('랜딩 파일(landing.files): taste-skill과 부딪히는 항목만 풀고, 그라데이션 글자와 이모지, 기본 팔레트는 그대로 잡는다', () => {
+  const page = `export const P = () => <section><div className="bg-radial from-ink to-canvas backdrop-blur-sm rounded-3xl shadow-xl hover:-translate-y-0.5 hover:scale-[1.02] transition-all" /><h1 className="bg-gradient-to-r from-primary to-ink bg-clip-text text-transparent">A</h1><p className="text-blue-500">시작 🚀</p></section>;\n`;
+  const config = { landing: { files: ['src/app/(marketing)/**'] } };
+  const got = runLint({ 'src/app/(marketing)/page.tsx': page, 'src/pages/Dashboard.tsx': page }, config);
+  const of = (file, rule) => got.filter((d) => d.file.endsWith(file) && d.rule === rule).map((d) => d.message);
+  const landingSlop = of('(marketing)/page.tsx', 'no-slop-pattern');
+  assert.ok(landingSlop.some((m) => /그라데이션 글자/.test(m)), '그라데이션 글자는 랜딩에서도 잡는다');
+  assert.ok(landingSlop.some((m) => /이모지/.test(m)), '이모지는 랜딩에서도 잡는다');
+  assert.ok(!landingSlop.some((m) => /유리 효과|hover에 크기|transition-all/.test(m)), `풀린 항목: ${landingSlop.join('\n')}`);
+  const landingToken = of('(marketing)/page.tsx', 'no-off-token-class');
+  assert.ok(landingToken.some((m) => /text-blue-500/.test(m)), '기본 팔레트는 랜딩에서도 잡는다');
+  assert.ok(!landingToken.some((m) => /rounded-3xl|shadow-xl/.test(m)), `모서리와 그림자는 풀린다: ${landingToken.join('\n')}`);
+  // 랜딩이 아닌 화면은 전부 잡는다
+  const appSlop = of('Dashboard.tsx', 'no-slop-pattern');
+  assert.ok(appSlop.some((m) => /유리 효과/.test(m)) && appSlop.some((m) => /hover에 크기/.test(m)));
+  assert.ok(of('Dashboard.tsx', 'no-off-token-class').some((m) => /rounded-3xl/.test(m)));
+});

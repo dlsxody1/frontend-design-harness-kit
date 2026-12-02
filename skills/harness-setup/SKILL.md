@@ -68,6 +68,7 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 | 8 | 전역 UI 상태 라이브러리 | 없음(지역 상태와 URL로 충분) / Zustand / Redux Toolkit / Context(Jotai는 기타로 받는다) | `frontend.clientState`(none, zustand, jotai, redux-toolkit, context) |
 | 8 | 폼 | React Hook Form / 라이브러리 없음 | `frontend.form`(react-hook-form, none) |
 | 8 | React Compiler | 쓴다(수동 메모를 쓰지 않는다) / 쓰지 않는다(필요한 곳만 수동 메모, react-perf 린트) | `frontend.reactCompiler`(true, false) |
+| 8 | 랜딩페이지(마케팅, 회사와 제품 소개)를 이 프로젝트에서 만드나 | 만들지 않음 / 만든다(경로와 폴더를 적는다, 예: `/`, `/pricing`, `src/app/(marketing)/**`) | `landing.routes`(정규식), `landing.files`(glob) |
 | 8 | 번들 예산(gzip) | 첫 화면 180KB, 조각 120KB / 첫 화면 250KB, 조각 200KB / 직접 입력 | `frontend.bundleBudget`(initialKb, chunkKb) |
 
 - 5차의 명령(개발 서버 주소, 목 모드 명령, 역할 키와 역할 목록)은 1절에서 찾은 값을 보여 주고 맞는지만 묻는다. 찾지 못했으면 기타 입력으로 받는다.
@@ -75,6 +76,7 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 - 7차는 1차에서 "데스크톱 1280 이상"을 골랐어도 묻는다. 막바지에 휴대폰 지원이 필요해져 화면마다 덧대는 일을 막으려는 질문이다(rules/mobile.md R1). 첫 질문 "휴대폰으로 무엇을 하나"에 "쓰지 않음"이면 나머지 7차 질문은 묻지 않는다. 쓰지 않음이 아니면 지원 폭은 휴대폰까지로 올라간다(setup-apply가 한다).
 - 8차는 1절에서 찾은 라이브러리가 있으면 그것을 "(찾음)"으로 첫 선택지에 둔다. 이미 쓰는 라이브러리를 바꾸자고 하지 않는다. 프레임워크 질문의 추천은 업무 웹앱이면 React(Vite)다(rules/architecture.md A7). 이미 Next.js 프로젝트면 묻지 않고 next로 적고, 검색 노출이 필요한지만 묻는다.
 - 8차에서 검색 노출이 필요하다고 답하면 메타데이터 문구를 만들 때 외부 플러그인 `claude-seo`(https://github.com/AgriciDaniel/claude-seo, skills-map.md 11절)를 쓸 수 있다고 알린다. 설치를 권하기 전에 두 가지를 함께 말한다: (1) 이 플러그인은 Read, Write, Edit, Grep, Glob 호출마다 Python 훅을 돌린다. Python이 있어야 하고, 파일 도구마다 지연이 붙고, 하네스 훅과 함께 돈다. (2) 설치 전에 skill-scout로 보안 점검을 하고, 설치는 사용자가 승인한 뒤에만 사람이 한다. 플러그인이 없어도 하네스의 rules/seo.md와 `scripts/seo-audit.mjs`는 돈다.
+- 8차에서 랜딩페이지를 만든다고 답하면 skills-map.md 13절의 taste-skill(https://github.com/Leonxlnx/taste-skill)을 알린다. 설치를 권하기 전에 함께 말한다: (1) 스킬을 부르면 Stop 훅이 마감 관문(`gate.mjs`)을 돌려 끝내기를 막을 수 있고, 시스템 Chrome이나 Edge와 Node 22 이상이 필요하다. (2) 랜딩 경로에서는 부딪히는 항목(바탕 그라데이션과 효과, hover 들림과 확대, 카드 안 도식, 모서리와 그림자)만 taste-skill을 따른다(rules/anti-patterns.md "랜딩 예외"). (3) 설치는 사용자가 승인한 뒤 사람이 한다. Next면 `app/` 아래 `(marketing)`, `(site)`, `(landing)` 같은 무리 폴더를 찾아 `landing.files`의 추천으로 보인다.
 - 5차에서 린트를 oxlint로 답하면(찾았거나 골랐으면) 린트 연결을 따로 묻지 않고 3절에서 한다(`lint.apply: true`). ESLint면 3절의 안내만 보인다.
 
 ## 3. 적는다

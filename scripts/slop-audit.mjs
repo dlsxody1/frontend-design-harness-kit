@@ -19,7 +19,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import { applyPersona, contextOptions, ensureServer, fail, loadConfig, resolveRoutes, rolesFor, setSidePanel, stamp, statesFrom, stopServers, urlFor, widthsFrom, withState, settle, settleFor } from './lib/harness.mjs';
-import { colorTokenNames, judgeSlop, measureSlop, SLOP_DEFAULTS } from './lib/slop.mjs';
+import { colorTokenNames, judgeSlop, LANDING_RELAX, measureSlop, SLOP_DEFAULTS } from './lib/slop.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -45,6 +45,10 @@ const tokenNames = options.colors === 'tokens' && tokensFile && existsSync(token
 // 떠 있는 창, 덮는 창, 개발 도구는 그림자와 카드 판정에서 뺀다(그림자가 맞는 자리다)
 const exclude = [sel.floating, sel.dialog, sel.devTool].filter(Boolean).join(',');
 
+// 랜딩 경로(설정 landing.routes, 정규식)는 taste-skill과 부딪히는 항목을 참고로 돌린다(rules/anti-patterns.md "랜딩 예외")
+const landingRes = (config.landing?.routes ?? []).map((r) => new RegExp(r));
+const isLanding = (path) => landingRes.some((re) => re.test(path));
+
 const all = { startedAt: new Date().toISOString(), base: config.devServer.baseUrl, options, tokenNames: tokenNames.length, results: [], skipped };
 await ensureServer(config.devServer, '개발 서버');
 let browser;
@@ -59,7 +63,7 @@ try {
         await applyPersona(config, context, role);
         const page = await context.newPage();
         const url = withState(config, urlFor(config, route.url, role), state);
-        const item = { role, path: route.path, state, width: w.name };
+        const item = { role, path: route.path, state, width: w.name, landing: isLanding(route.path) };
         try {
           await page.goto(url, { waitUntil: 'load' });
           await settle(page);
@@ -67,7 +71,7 @@ try {
           await settle(page, settleFor(config, state));
           await page.evaluate(() => document.fonts?.ready);
           item.metrics = await page.evaluate(measureSlop, { tokenNames, exclude, accentBorderPx: options.accentBorderPx, primaryButton: config.selectors?.primaryButton ?? '' });
-          Object.assign(item, judgeSlop(item.metrics, options));
+          Object.assign(item, judgeSlop(item.metrics, item.landing ? { ...options, relax: LANDING_RELAX } : options));
         } catch (e) {
           item.error = e.message.split('\n')[0];
         }
@@ -83,13 +87,13 @@ try {
 }
 
 const failed = all.results.filter((r) => r.error || r.fails?.length);
-const L = ['# 디자인 안티패턴 측정 결과', '', `- 기준 주소: ${all.base}, 실행 ${all.startedAt}, 색 토큰 ${all.tokenNames}개`, `- 기준: 글자 크기 ${options.maxFontSizes}, 굵기 ${options.maxFontWeights}, 모서리 ${options.maxRadii}, 그림자 ${options.maxShadowed}, 카드 깊이 ${options.maxCardDepth}, 색 막대 ${options.accentBorderPx}px, 아이콘 이름표 비율 ${options.maxIconLabelRatio}, 가운데 정렬 ${options.maxCenteredBlocks}. 그라데이션, 유리 효과, 이모지, 대문자 머리말, hover 변형, 토큰 밖 색은 하나라도 실패.`, ''];
+const L = ['# 디자인 안티패턴 측정 결과', '', `- 기준 주소: ${all.base}, 실행 ${all.startedAt}, 색 토큰 ${all.tokenNames}개`, `- 기준: 글자 크기 ${options.maxFontSizes}, 굵기 ${options.maxFontWeights}, 모서리 ${options.maxRadii}, 그림자 ${options.maxShadowed}, 카드 깊이 ${options.maxCardDepth}, 색 막대 ${options.accentBorderPx}px, 아이콘 이름표 비율 ${options.maxIconLabelRatio}, 가운데 정렬 ${options.maxCenteredBlocks}. 그라데이션, 유리 효과, 이모지, 대문자 머리말, hover 변형, 토큰 밖 색은 하나라도 실패.${landingRes.length ? ` (랜딩) 경로는 바탕 그라데이션, 유리 효과, 카드 깊이, 모서리, 그림자, hover 들림을 참고로만 본다(taste-skill 규칙).` : ''}`, ''];
 L.push('| 역할 | 화면 | 상태 | 폭 | 실패 | 글자 크기 | 굵기 | 모서리 | 그림자 | 카드 깊이 | 토큰 밖 색 |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 for (const r of all.results) {
   if (r.error) L.push(`| ${r.role ?? '-'} | ${r.path} | ${r.state ?? '-'} | ${r.width} | 오류: ${r.error} | | | | | | |`);
   else {
     const x = r.metrics;
-    L.push(`| ${r.role ?? '-'} | ${r.path} | ${r.state ?? '-'} | ${r.width} | ${r.fails.map((f) => f.id).join(', ') || '없음'} | ${x.fontSizes.count} | ${x.fontWeights.count} | ${x.radii.count} | ${x.shadowed.count} | ${x.cardDepth.count} | ${x.offTokenColors.count} |`);
+    L.push(`| ${r.role ?? '-'} | ${r.path}${r.landing ? ' (랜딩)' : ''} | ${r.state ?? '-'} | ${r.width} | ${r.fails.map((f) => f.id).join(', ') || '없음'} | ${x.fontSizes.count} | ${x.fontWeights.count} | ${x.radii.count} | ${x.shadowed.count} | ${x.cardDepth.count} | ${x.offTokenColors.count} |`);
   }
 }
 for (const r of failed.filter((x) => !x.error)) {

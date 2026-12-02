@@ -34,6 +34,20 @@
 | X17 | 저장하지 않았는데 "저장했습니다"를 보이기(화면 상태만 바꾸고 새로 고치면 사라짐) | 실제로 저장하는 곳(서버, 저장소)이 있을 때만 성공 알림. 화면 상태뿐이면 그렇게 말하거나 요청의 범위를 보고에 적는다 | 리뷰, 평가자 |
 | X18 | 한 화면이나 한 목록에 주 단추(primary)가 여럿 | 한 화면의 주 동작 하나만 주 단추. 단계 목록이면 지금 할 단계 하나만 | slop-audit `primaryButtons`(설정 `selectors.primaryButton`), 평가자 |
 
+## 랜딩 예외 (taste-skill)
+
+이 표는 업무 화면 기준이다. 마케팅 랜딩과 회사 사이트(설정 `landing.routes`의 경로, `landing.files`의 파일)는 외부 스킬 taste-skill(skills-map.md 13절)로 만들고, 아래 항목만 그 스킬의 규칙을 따른다. 나머지 X 항목은 랜딩에서도 그대로다.
+
+| 랜딩에서 taste-skill을 따르는 것 | 하네스에서 막던 것 | 장치에서 바뀌는 것 |
+| --- | --- | --- |
+| 기술 업종 페이지의 결 있는 방사형 바탕과 셰이더 효과, 사진 위 바탕 | X1의 그라데이션 배경, X2 유리 효과 | 린트 `no-slop-pattern`의 gradient, backdrop을 끈다. slop-audit은 참고로만 적는다 |
+| 링크 카드 2px 들림, 사진 1.02~1.03 확대, 진입 움직임 한 번 | X9 장식 움직임 | 린트의 hoverTransform, transitionAll을 끈다. slop-audit은 참고로만 적는다 |
+| 기능 카드 안 작은 도식, 큰 모서리와 그림자 | X3, X4 | 린트 `no-off-token-class`의 모서리와 그림자를 끈다. slop-audit의 카드 깊이, 그림자, 모서리 수는 참고로만 적는다 |
+
+- 랜딩에서도 실패인 것: 그라데이션 글자(X1의 `bg-clip-text`), 이모지(X7), 작은 대문자 머리말(X8), 기본 팔레트와 토큰 밖 색(X10), 가짜 자료(X12), slop 문구(X14), 없는 화면으로 가는 링크(X16), 주 단추 여럿(X18).
+- 한국어 문구는 taste-skill의 문구 규칙(영어 기준) 대신 W 규칙을 따르고, 밖에 보일 문구는 윤문을 거친다.
+- taste-skill의 마감 관문(`gate.mjs`)과 하네스 점검(`slop-audit`, `responsive-audit`, `behavior-audit`, axe)을 함께 돌린다. 두 결과가 다르면 이 절의 표가 정한 쪽을 따른다.
+
 ## 판정
 
 - `slop-audit`의 실패와 린트 위반은 `design-reviewer`의 "꼭 고침"이다(diff가 닿은 곳에서 나온 것만).

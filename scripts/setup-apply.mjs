@@ -25,6 +25,8 @@
 //     설정 frontend에 적고(층과 API 클라이언트 목록은 예시 값을 둔다), rules/architecture.md의 라이브러리별 규약에서 고른 항목 아래와
 //     A7(프레임워크), F2(React Compiler)에 팀 합의 줄을 적는다. reactCompiler가 false이면 oxlint 설정에 react-perf 규칙을 warn으로 합친다.
 //     복사할 템플릿(templates/frontend/...) 목록을 출력한다(복사는 하지 않는다).
+//   landing: { routes: ['^/$', '^/pricing'], files: ['src/app/(marketing)/**'] }
+//     마케팅 랜딩 경로와 파일. 이 둘에서는 rules/anti-patterns.md "랜딩 예외"의 항목만 taste-skill(skills-map.md 13절)을 따른다
 //   lint: { apply: true, configPath: '.oxlintrc.json', level: 'warn' | 'error', errorRules: ['no-dashed-border', ...] }
 //     oxlint 설정 파일을 만들거나 하네스 플러그인, settings, design/* 규칙을 합친다. 이미 있는 다른 규칙과 플러그인은 그대로 둔다.
 //     처음에는 level(기본 warn)로 넣고, 첫 실행에서 위반이 0인 규칙을 errorRules로 주어 다시 돌리면 error로 올린다.
@@ -334,6 +336,12 @@ if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
   }
 } else if (a.lint?.apply && a.tools?.lint === 'eslint') {
   lintReport.push('ESLint: eslint.config에 `import design from "./design-harness/lint/design-harness-plugin.js"`와 `plugins: { design }`, lint/oxlintrc.example.json의 design/* 규칙을 손으로 넣는다(하네스는 oxlint로만 시험했다).');
+}
+
+// 랜딩(taste-skill)
+if (a.landing) {
+  if (Array.isArray(a.landing.routes)) set('landing.routes', a.landing.routes);
+  if (Array.isArray(a.landing.files)) set('landing.files', a.landing.files);
 }
 
 // ---------- 프로젝트 구조 찾기 ----------

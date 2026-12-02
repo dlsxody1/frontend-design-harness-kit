@@ -222,7 +222,7 @@ test('기존 Next 프로젝트: 하네스 폴더를 tsconfig, ESLint, oxlint, Ta
     put('src/app/docs/[...slug]/page.tsx', 'export default function P() { return null }');
     put('src/app/_parts/page.tsx', 'export default function P() { return null }');
     put('src/app/api/todos/route.ts', 'export function GET() {}');
-    put('answers.json', JSON.stringify({ tools: { lint: 'oxlint' }, lint: { apply: true }, persona: { method: 'none' }, frontend: { framework: 'next', seo: true, serverState: 'none', clientState: 'none' } }));
+    put('answers.json', JSON.stringify({ tools: { lint: 'oxlint' }, lint: { apply: true }, persona: { method: 'none' }, landing: { routes: ['^/about$'], files: ['src/app/(marketing)/**'] }, frontend: { framework: 'next', seo: true, serverState: 'none', clientState: 'none' } }));
     const apply = () => spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', '2026-12-02'], { cwd: h, encoding: 'utf8' });
     const r = apply();
     assert.equal(r.status, 0, r.stderr);
@@ -236,6 +236,9 @@ test('기존 Next 프로젝트: 하네스 폴더를 tsconfig, ESLint, oxlint, Ta
     assert.deepEqual(config.routes.list.map((x) => x.path).sort(), ['/', '/about', '/posts/:id'], '(무리)는 주소에서 빠지고, [...slug]와 _폴더와 api는 열지 않는다');
     assert.ok(config.routes.list.every((x) => !x.roles), '역할 전환이 없으면 역할을 적지 않는다');
     assert.deepEqual(config.project.screenGlobs, ['src/app/**/*.tsx', 'src/features/**/*.tsx']);
+    assert.deepEqual(config.landing.routes, ['^/about$'], '랜딩 경로(taste-skill)');
+    assert.deepEqual(config.landing.files, ['src/app/(marketing)/**']);
+    assert.equal(config.landing.skill, 'design-taste-frontend');
     assert.match(r.stdout, /하네스 격리/);
     // 다시 돌려도 두 번 끼우지 않는다
     assert.equal(apply().status, 0);

@@ -100,6 +100,18 @@ test('디자인 안티패턴 판정: 기준을 넘는 측정값만 실패로 내
   assert.deepEqual(colorTokenNames(':root {\n  --background: #ffffff;\n}\n@theme inline {\n  --color-background: var(--background);\n  --color-brand: var(--brand, #00f); /* 주색 */\n}'), ['--color-background', '--background', '--color-brand', '--brand']);
 });
 
+test('디자인 안티패턴 판정: 랜딩 경로는 taste-skill과 부딪히는 항목을 참고로 돌리고, 그라데이션 글자와 이모지는 실패로 둔다', async () => {
+  const { LANDING_RELAX } = await import('../lib/slop.mjs');
+  const zero = { count: 0, examples: [] };
+  const one = { count: 1, examples: ['x'] };
+  const m = { tokens: 3, gradient: one, clipText: one, backdrop: one, accentBorder: zero, shadowed: { count: 9, examples: [] }, cardDepth: { count: 2, examples: [] }, fontSizes: zero, fontWeights: zero, radii: { count: 6, examples: [] }, offTokenColors: zero, emoji: one, uppercaseLabel: zero, iconLabels: { count: 0, total: 0, ratio: 0, examples: [] }, hoverTransform: one, centered: zero, transitionAll: one, primaryButtons: { count: -1, examples: [] } };
+  const app = judgeSlop(m);
+  assert.deepEqual(app.fails.map((f) => f.key).sort(), ['backdrop', 'cardDepth', 'clipText', 'emoji', 'gradient', 'hoverTransform', 'radii', 'shadowed']);
+  const landing = judgeSlop(m, { relax: LANDING_RELAX });
+  assert.deepEqual(landing.fails.map((f) => f.key).sort(), ['clipText', 'emoji']);
+  assert.ok(landing.warns.some((w) => w.key === 'hoverTransform' && /랜딩 예외/.test(w.what)));
+});
+
 test('디자인 안티패턴 판정: 주 단추가 기준(1개)을 넘으면 X18, 선택자를 정하지 않았으면(-1) 보지 않는다', () => {
   const zero = { count: 0, examples: [] };
   const base = { tokens: 3, gradient: zero, clipText: zero, backdrop: zero, accentBorder: zero, shadowed: zero, cardDepth: zero, fontSizes: zero, fontWeights: zero, radii: zero, offTokenColors: zero, emoji: zero, uppercaseLabel: zero, iconLabels: { count: 0, total: 0, ratio: 0, examples: [] }, hoverTransform: zero, centered: zero, transitionAll: zero };
