@@ -98,6 +98,29 @@ test('점검표: 화면 점검 스크립트를 돌린 세션은 점검표 줄로
   assert.equal(run('stop-checklist.mjs', entries, { session_id: session }), null);
 });
 
+test('점검표: 항목이 많으면 한 번 막고 파일로 보내게 하고, 파일을 가리키는 줄은 파일이 있어야 끝난다', () => {
+  const session = `screen-5-${process.pid}`;
+  run('post-edit-screen.mjs', [], { session_id: session, tool_name: 'Edit', tool_input: { file_path: join(dir, 'src/pages/List.tsx') } });
+  const ran = [user('고쳐 줘'), used('Bash', { command: 'node design-harness/scripts/slop-audit.mjs' }), result()];
+  const stop = (text) => run('stop-checklist.mjs', [...ran, said(text)], { session_id: session });
+  const long = '점검표: M1 통과(a) / M2 통과(b) / L1 통과(c) / L2 통과(d) / S1 고침(e) / M9 못 봄(f)';
+  assert.match(stop(long)?.reason ?? '', /\.design-review\/checklist\.md에 적고/);
+  // 파일을 가리키는데 파일이 없으면 막는다
+  const short = '점검표: .design-review/checklist.md (통과 4, 고침 1, 못 봄 1: M9)';
+  assert.match(stop(short)?.reason ?? '', /파일이 없다/);
+  mkdirSync(join(dir, '.design-review'), { recursive: true });
+  writeFileSync(join(dir, '.design-review/checklist.md'), '- M1 통과(a)\n');
+  try {
+    assert.equal(stop(short), null);
+  } finally {
+    rmSync(join(dir, '.design-review'), { recursive: true, force: true });
+  }
+  // 네 개 이하는 답에 바로 적어도 된다
+  const s2 = `screen-6-${process.pid}`;
+  run('post-edit-screen.mjs', [], { session_id: s2, tool_name: 'Edit', tool_input: { file_path: join(dir, 'src/pages/List.tsx') } });
+  assert.equal(run('stop-checklist.mjs', [...ran, said('점검표: M1 통과(a) / L1 통과(b) / S1 고침(c) / M9 못 봄(d)')], { session_id: s2 }), null);
+});
+
 test('점검표: 화면 밖 파일과 시험 파일은 적지 않는다', () => {
   const session = `screen-2-${process.pid}`;
   assert.equal(run('post-edit-screen.mjs', [], { session_id: session, tool_input: { file_path: join(dir, 'README.md') } }), null);

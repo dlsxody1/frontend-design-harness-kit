@@ -218,7 +218,7 @@ oxlint 내장 규칙도 예시 설정에서 켠다: `react-hooks/rules-of-hooks`
 | `hooks/stop-language.mjs` | Stop, SubagentStop | 이번 턴에 사용자에게 쓴 모든 글 조각이 사용자 언어인지 비율로 잰다(지금은 한국어) |
 | `hooks/stop-claims.mjs` | Stop, SubagentStop | 부르지 않은 스킬로 확인했다는 줄, 확인 도구를 쓰지 않은 턴의 확인 주장을 막는다 |
 | `hooks/post-edit-screen.mjs` | PostToolUse(Edit, Write, MultiEdit) | 화면 파일을 고치면 세션에 적고, 처음 한 번 점검표와 전수 목록을 알린다 |
-| `hooks/stop-checklist.mjs` | Stop | 화면 파일을 고친 세션이 `점검표:` 줄 없이 끝나면 막는다. 점검표 줄이 있어도 세션에서 화면 점검 스크립트(`hooks.screenCheckCommands`)를 한 번도 돌리지 않았으면 한 번 막는다 |
+| `hooks/stop-checklist.mjs` | Stop | 화면 파일을 고친 세션이 `점검표:` 줄 없이 끝나면 막는다. 점검표 줄이 있어도 세션에서 화면 점검 스크립트(`hooks.screenCheckCommands`)를 한 번도 돌리지 않았으면 한 번 막는다. 항목이 `hooks.checklistInlineMax`(기본 4)를 넘으면 `.design-review/checklist.md`로 보내게 한 번 막는다 |
 
 막을 때의 안내는 고칠 방법만 쓴다(P15). `stop_hook_active`이면 다시 막지 않는다.
 
@@ -259,7 +259,7 @@ oxlint 내장 규칙도 예시 설정에서 켠다: `react-hooks/rules-of-hooks`
 | `devServer` | 목 모드 개발 서버 주소, 띄우는 명령, 응답 확인 경로 | 스크립트 |
 | `storybook` | Storybook 주소와 띄우는 명령 | design-shots |
 | `persona` | 목 계정 전환 방법(`localStorage`, `query`, `cookie`, `none`), 키, 역할 목록 | 스크립트 |
-| `routes` | 화면 경로 목록(`list`, 항목의 `source`는 그 경로를 여는 화면 파일 glob), 라우트 파일에서 뽑기(`fromFile`), 뺄 경로(`exclude`), 경로 변수 예시(`params`) | 스크립트, plan-checks, final-report |
+| `routes` | 화면 경로 목록(`list`, 항목의 `source`는 그 경로를 여는 화면 파일 glob), 라우트 파일에서 뽑기(`fromFile`), 뺄 경로(`exclude`), 경로 변수 예시(`params`), 화면을 열기 전 준비 스크립트(항목의 `setup`: 자료를 만들고 열 주소를 돌려준다. 퍼즐 방, 결제 완료처럼 상태가 있어야 열리는 화면) | 스크립트, plan-checks, final-report |
 | `selectors` | 업무 영역, 떠 있는 창, 트리거, 덮는 창, 덮개, 검색 칸, 칩, 카드, 짧은 값, 기간 달력 트리거, 개발 도구, 초기화 단추 이름, 불러오는 중 표시(`busy`), 주 단추(`primaryButton`) | 스크립트 |
 | `sidePanel` | 보조 패널을 여닫는 단추 이름 | 스크립트 |
 | `components` | 공용 부품 이름과 파일(겹침 부품, 덮는 창 훅, 모달, 칩, 그리드, 표, 날짜 칸) | 문서, 린트 allow를 정할 때 |
@@ -277,7 +277,7 @@ oxlint 내장 규칙도 예시 설정에서 켠다: `react-hooks/rules-of-hooks`
 | `seo` | title과 description 길이 범위 | seo-audit |
 | `references.doc` | 정한 레퍼런스를 적는 프로젝트 문서(기본 `docs/references.md`, 링크만) | design-reference, design-reviewer |
 | `lint.<규칙>` | 린트 규칙 옵션(`files`, `allow`, `hint`, 규칙별 값) | 린트 |
-| `hooks` | 언어 비율, 확인 낱말, 확인 도구 이름, 점검표 표시, 화면 점검 명령, 확인을 따질 스킬 이름 | 훅 |
+| `hooks` | 언어 비율, 확인 낱말, 확인 도구 이름, 점검표 표시, 답에 바로 적는 점검표 항목 수(`checklistInlineMax`), 화면 점검 명령, 확인을 따질 스킬 이름 | 훅 |
 | `commands` | 린트, 타입 검사, 빌드, 시험 명령(plan-checks가 점검 명령에 쓴다) | plan-checks |
 | `product`, `design`, `team` | 설치 질문의 답: 제품과 사용자, 부품 형태와 디자인 시스템 부품 폴더(`design.vendorGlobs`), 팀 합의(PR, 머지, 정본, 가정) | 에이전트가 읽는다 |
 | `setup` | 설치 질문을 마친 날짜. 있으면 harness-setup이 다시 묻지 않는다 | harness-setup |

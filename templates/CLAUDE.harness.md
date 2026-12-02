@@ -13,6 +13,6 @@
    - 휴대폰에서 쓰는 제품(`harness.config.json`의 `mobile.scope`가 `none`이 아님)이면 넓은 화면과 휴대폰 화면을 함께 만든다. 휴대폰 꼴은 구조 바꿈 표(`mobile.structureDoc`)를 따르고, 표에 없는 패턴이면 `impeccable:impeccable` `adapt`로 꼴을 정해 표에 먼저 더한다(`rules/mobile.md`). 넓은 화면을 다 만든 뒤 휴대폰을 덧대지 않는다.
 6. **기계 검사.** 린트(`npx oxlint`), 타입 검사와 빌드, 시험(`vitest run`), 점검 계획의 스크립트(`design-shots`, `behavior-audit`, `responsive-audit`, `slop-audit`, `visual-diff`, `bundle-budget`, 검색 노출이면 `seo-audit`)를 실제로 돌린다.
 7. **평가.** 화면을 바꿨으면 `design-reviewer` 에이전트를 따로 띄워 캡처와 측정 결과를 평가받고, 꼭 고칠 것을 고친다. 자기 결과를 스스로 채점하지 않는다.
-8. **보고.** 끝에 `점검표:` 한 줄과 확인하지 못한 것을 적는다. 여러 작업자가 나눠 했으면 조정자가 `scripts/final-report.mjs`로 마지막 확인 페이지를 만든다(agents/coordinator.md).
+8. **보고.** 끝에 `점검표:` 한 줄과 확인하지 못한 것을 적는다. 항목이 넷을 넘으면 항목별 대조는 `.design-review/checklist.md`(설정 `project.outDir`)에 적고, 답에는 `점검표: .design-review/checklist.md (통과 9, 고침 2, 못 봄 1: M9)`처럼 파일과 개수만 적는다. 답을 점검표로 채우지 않는다. 여러 작업자가 나눠 했으면 조정자가 `scripts/final-report.mjs`로 마지막 확인 페이지를 만든다(agents/coordinator.md).
 
 여러 조각으로 나눌 때는 `agents/coordinator.md`와 `docs/model-routing.md`를 따른다.

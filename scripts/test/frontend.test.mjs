@@ -125,7 +125,7 @@ test('설치 질문 8차: frontend를 적고 라이브러리 규약과 A7, F2에
       mkdirSync(dirname(join(h, 'design-harness', rel)), { recursive: true });
       writeFileSync(join(h, 'design-harness', rel), readFileSync(join(harnessRoot, rel)));
     }
-    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'app', devDependencies: { oxlint: '1' } }));
+    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'app', dependencies: { react: '19' }, devDependencies: { oxlint: '1' } }));
     const answers = { tools: { lint: 'oxlint' }, lint: { apply: true }, frontend: { framework: 'next', seo: true, serverState: 'tanstack-query', clientState: 'zustand', form: 'none', reactCompiler: false, bundleBudget: { initialKb: 250 } } };
     writeFileSync(join(h, 'answers.json'), JSON.stringify(answers));
     const apply = () => spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', '2026-12-01'], { cwd: h, encoding: 'utf8' });
@@ -173,7 +173,7 @@ test('기존 디자인 시스템: components.json의 부품 폴더를 모양 규
       mkdirSync(dirname(join(h, 'design-harness', rel)), { recursive: true });
       writeFileSync(join(h, 'design-harness', rel), readFileSync(join(harnessRoot, rel)));
     }
-    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'app', devDependencies: { oxlint: '1' } }));
+    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'app', dependencies: { react: '19' }, devDependencies: { oxlint: '1' } }));
     writeFileSync(join(h, 'components.json'), JSON.stringify({ aliases: { ui: '@/components/ui' } }));
     mkdirSync(join(h, 'src'));
     writeFileSync(join(h, 'answers.json'), JSON.stringify({ designSystem: { mode: 'existing', tokensFile: 'src/styles/theme.css' }, tools: { lint: 'oxlint' }, lint: { apply: true } }));
@@ -258,7 +258,7 @@ test('디자인 상담: 고른 값에 맞춰 린트와 slop 기준을 바꾸고,
       mkdirSync(dirname(join(h, 'design-harness', rel)), { recursive: true });
       writeFileSync(join(h, 'design-harness', rel), readFileSync(join(harnessRoot, rel)));
     }
-    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'shop' }));
+    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'shop', dependencies: { react: '19' } }));
     const answer = (o, date) => {
       writeFileSync(join(h, 'answers.json'), JSON.stringify(o));
       const r = spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', date], { cwd: h, encoding: 'utf8' });

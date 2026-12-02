@@ -18,7 +18,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { applyPersona, contextOptions, ensureServer, fail, loadConfig, resolveRoutes, rolesFor, setSidePanel, stamp, statesFrom, stopServers, urlFor, widthsFrom, withState, settle, settleFor } from './lib/harness.mjs';
+import { applyPersona, prepareRoute, contextOptions, ensureServer, fail, loadConfig, resolveRoutes, rolesFor, setSidePanel, stamp, statesFrom, stopServers, widthsFrom, withState, settle, settleFor } from './lib/harness.mjs';
 import { colorTokenNames, judgeSlop, LANDING_RELAX, measureSlop, SLOP_DEFAULTS } from './lib/slop.mjs';
 
 const { values } = parseArgs({
@@ -41,7 +41,10 @@ if (routes.length === 0) fail('잴 화면이 없습니다. 설정 routes와 --ro
 const outDir = resolve(config.project?.outDir ?? '.design-review', `slop-${values.name ?? stamp()}`);
 
 const tokensFile = config.tokens?.file ? resolve(config.tokens.file) : null;
-const tokenNames = options.colors === 'tokens' && tokensFile && existsSync(tokensFile) ? colorTokenNames(readFileSync(tokensFile, 'utf8')) : [];
+// 사용자가 고른 색(디자인 상담에서 고른 팔레트 design.palette.roles, 직접 정한 slop.allowColors)은 토큰 파일에 아직 없어도 토큰 밖 색으로 세지 않는다.
+// 고른 크림 바탕을 "토큰 밖 색"으로 잡아 예외를 손으로 등록하던 일을 막는다
+const chosenColors = [...Object.values(config.design?.palette?.roles ?? {}), ...(options.allowColors ?? [])].filter((c) => typeof c === 'string');
+const tokenNames = options.colors === 'tokens' ? [...(tokensFile && existsSync(tokensFile) ? colorTokenNames(readFileSync(tokensFile, 'utf8')) : []), ...chosenColors] : [];
 // 떠 있는 창, 덮는 창, 개발 도구는 그림자와 카드 판정에서 뺀다(그림자가 맞는 자리다)
 const exclude = [sel.floating, sel.dialog, sel.devTool].filter(Boolean).join(',');
 
@@ -62,10 +65,9 @@ try {
         const context = await browser.newContext(contextOptions(config, w));
         await applyPersona(config, context, role);
         const page = await context.newPage();
-        const url = withState(config, urlFor(config, route.url, role), state);
         const item = { role, path: route.path, state, width: w.name, landing: isLanding(route.path) };
         try {
-          await page.goto(url, { waitUntil: 'load' });
+          await page.goto(withState(config, await prepareRoute(config, page, route, role), state), { waitUntil: 'load' });
           await settle(page);
           await setSidePanel(config, page, w.sidePanel);
           await settle(page, settleFor(config, state));

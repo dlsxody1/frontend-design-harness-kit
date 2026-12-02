@@ -169,7 +169,7 @@
     ]
   },
   "routes": {
-    "$comment": "list에 직접 적거나 fromFile로 라우트 파일에서 뽑는다. source는 그 경로를 여는 화면 파일(glob)이다(plan-checks가 바뀐 화면의 경로를 찾는다). :param 경로는 params에 예시 값을 주면 연다.",
+    "$comment": "list에 직접 적거나 fromFile로 라우트 파일에서 뽑는다. source는 그 경로를 여는 화면 파일(glob)이다(plan-checks가 바뀐 화면의 경로를 찾는다). :param 경로는 params에 예시 값을 주면 연다. 자료를 만들어야 열리는 화면(퍼즐 방, 결제 완료, 초대 받은 화면)은 항목에 setup: \"scripts/setup-room.mjs\"를 준다. 그 모듈의 기본 함수가 { page, context, config, route, role, baseUrl }를 받아 자료를 만들고 열 주소(\"/room/abc\")를 돌려준다. 모든 화면 점검(shots, slop, responsive, behavior, seo, compare)이 그 주소로 연다.",
     "list": [
       {
         "path": "/",
@@ -294,7 +294,7 @@
     ]
   },
   "slop": {
-    "$comment": "slop-audit의 기준(rules/anti-patterns.md). 화면 하나에서 이 값을 넘으면 실패. colors: tokens면 tokens.file의 --color-* 밖 색을 센다(none이면 세지 않는다). gallery: 기준 화면 캡처 경로(구현 브리프와 평가자에게 준다).",
+    "$comment": "slop-audit의 기준(rules/anti-patterns.md). 화면 하나에서 이 값을 넘으면 실패. colors: tokens면 tokens.file의 --color-* 밖 색을 센다(none이면 세지 않는다). gallery: 기준 화면 캡처 경로(구현 브리프와 평가자에게 준다). allowColors: 사용자가 직접 고른 색(예: #f7f1e3). 토큰 밖 색으로 세지 않는다. 디자인 상담에서 고른 팔레트(design.palette.roles)는 적지 않아도 저절로 들어간다.",
     "maxFontSizes": 7,
     "maxFontWeights": 3,
     "maxRadii": 4,

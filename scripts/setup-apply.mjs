@@ -283,6 +283,22 @@ if (f) {
   set('frontend', fe);
 }
 
+// React가 없는 프로젝트(정적 HTML, 바닐라 JS, 다른 프레임워크). package.json에 react가 없으면 답과 관계없이 그렇게 본다.
+// package.json이 아직 없으면(새 프로젝트를 만들기 전) frontend.framework 답을 따른다
+const hasReactDep = (() => {
+  const pkgPath = join(process.cwd(), 'package.json');
+  if (!existsSync(pkgPath)) return null;
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    const deps = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies };
+    return Boolean(deps.react || deps.next);
+  } catch {
+    return null;
+  }
+})();
+const noReact = (config.frontend?.framework ?? f?.framework) === 'none' || hasReactDep === false;
+if (noReact && config.frontend?.framework !== 'none') set('frontend', { ...(config.frontend ?? {}), framework: 'none' });
+
 // ---------- 규칙의 팀 합의 자리 ----------
 const MARK = '- 이 팀의 합의:';
 // Windows 작업 트리는 CRLF일 수 있다(core.autocrlf). 읽을 때 \r을 떼고, 쓸 때 원래 줄 끝을 지킨다
@@ -293,7 +309,8 @@ if (a.dateFormat) notes['wording.md:W1'] = `날짜는 ${config.dateFormat.displa
 if (a.team?.assumptions || a.team?.prState) notes['workflow.md:P8'] = [a.team.assumptions && (a.team.assumptions === 'issue' ? '가정은 이슈 본문에 기본값과 결정자를 적고 진행한다' : '가정은 진행 전에 결정자에게 먼저 묻는다'), a.team.prState && (a.team.prState === 'ready' ? 'PR은 Ready로 연다' : 'PR은 초안으로 연다')].filter(Boolean).join('. ');
 if (a.team?.merge) notes['workflow.md:P9'] = a.team.merge === 'afterReview' ? '머지는 자동 리뷰와 사람 리뷰가 끝난 뒤 사람이 한다' : '머지는 자동 리뷰가 끝난 뒤 작성자가 한다';
 if (a.mobile) notes['mobile.md:R1'] = Object.keys(MOBILE).filter((k) => a.mobile[k]).map((k) => MOBILE[k][a.mobile[k]]).join('. ');
-if (f?.framework) notes['architecture.md:A7'] = f.framework === 'next' ? `프레임워크는 Next.js(App Router)다${f.seo ? '. 검색 노출이 필요하다(rules/seo.md 적용)' : '. 서버 미들웨어가 필요해서 골랐다'}` : '프레임워크는 React(Vite)다. 검색 노출과 서버 미들웨어가 필요하지 않다';
+if (noReact) notes['architecture.md:A7'] = 'React를 쓰지 않는다. A5, A6, F2, T1의 훅과 컴포넌트 규약은 적용하지 않고, 화면 모양은 실제 화면 점검(slop-audit, design-shots)이 맡는다';
+else if (f?.framework) notes['architecture.md:A7'] = f.framework === 'next' ? `프레임워크는 Next.js(App Router)다${f.seo ? '. 검색 노출이 필요하다(rules/seo.md 적용)' : '. 서버 미들웨어가 필요해서 골랐다'}` : '프레임워크는 React(Vite)다. 검색 노출과 서버 미들웨어가 필요하지 않다';
 if (a.designSystem?.mode === 'existing' && a.designSystem.focusStyle !== 'harness') notes['appearance.md:S1'] = `기존 디자인 시스템의 포커스와 선택 모양을 따른다${vendorGlobs?.length ? `. 디자인 시스템 부품(${vendorGlobs.join(', ')})에는 하네스의 모양 규칙을 걸지 않는다` : ''}`;
 if (f && typeof config.frontend?.reactCompiler === 'boolean') notes['performance.md:F2'] = config.frontend.reactCompiler ? 'React Compiler를 쓴다. 수동 메모는 측정 근거와 // memo: 주석이 있을 때만' : 'React Compiler를 쓰지 않는다. memo 자식에 넘기는 값과 비싼 계산만 메모한다(react-perf 객체와 배열 규칙 warn)';
 if (a.team?.source) notes['workflow.md:P10'] = a.team.source === 'code' ? '코드가 화면의 정본이다. 디자인 파일은 대표 화면만 코드에 맞춘다' : '디자인 파일이 화면의 정본이다. 코드는 디자인 파일에 맞춘다';
@@ -348,6 +365,9 @@ if (f) {
   }
 }
 
+// React(JSX, 훅, 컴포넌트)를 전제로 하는 design 규칙. React가 없는 프로젝트에는 넣지 않는다
+const REACT_ONLY_RULES = new Set(['no-fixed-content-width', 'no-dashed-border', 'no-heavy-focus-style', 'no-hardcoded-style', 'no-bulk-label', 'no-class-combination', 'no-date-field-in-popover', 'no-direct-document-listener', 'no-raw-viewport-check', 'no-fetch-in-component', 'no-effect-derived-state', 'no-server-state-copy', 'no-inline-constant-map', 'no-render-recreated-config', 'no-manual-memo', 'client-boundary', 'no-off-token-class'].map((n) => `design/${n}`));
+
 // ---------- 린트 설정(oxlint) ----------
 // 하네스 플러그인, settings, design/* 규칙을 프로젝트 oxlint 설정에 합친다. 다른 플러그인과 규칙은 건드리지 않는다.
 const lintReport = [];
@@ -377,10 +397,23 @@ if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
     const errorRules = new Set(a.lint.errorRules ?? []);
     // 예시의 내장 플러그인(react, import 등)과 내장 규칙도 합친다. 팀이 이미 정한 값은 그대로 둔다
     // oxlint는 plugins를 적으면 기본 묶음을 덮어쓴다. 원래 키가 없던 설정이면 기본 묶음(typescript, unicorn, oxc)을 먼저 넣어 꺼지지 않게 한다
-    rc.plugins = [...new Set([...(rc.plugins ?? ['typescript', 'unicorn', 'oxc']), ...(example.plugins ?? [])])];
-    const compilerOff = (f?.reactCompiler ?? config.frontend?.reactCompiler) === false;
+    rc.plugins = [...new Set([...(rc.plugins ?? ['typescript', 'unicorn', 'oxc']), ...(example.plugins ?? []).filter((p) => !(noReact && p === 'react'))])];
+    const compilerOff = !noReact && (f?.reactCompiler ?? config.frontend?.reactCompiler) === false;
+    // React가 없으면 JSX와 훅을 보는 규칙은 걸릴 곳이 없거나(위반 0건이 "통과"처럼 보인다), 바닐라 JS의 정상 코드를 잡는다
+    // (document.addEventListener는 React 밖에서는 정상이다). 넣지 않고, 전에 넣은 design 규칙도 뺀다
+    const skipped = [];
+    if (noReact) {
+      for (const name of Object.keys(rc.rules)) if (REACT_ONLY_RULES.has(name)) {
+        delete rc.rules[name];
+        skipped.push(name);
+      }
+    }
     for (const [name, exampleLevel] of Object.entries(example.rules)) {
       if (name.startsWith('react-perf/') && !compilerOff) continue;
+      if (noReact && (REACT_ONLY_RULES.has(name) || /^react(-hooks|-perf)?\//.test(name))) {
+        skipped.push(name);
+        continue;
+      }
       const short = name.startsWith('design/') ? name.slice('design/'.length) : null;
       if (short && errorRules.has(short)) rc.rules[name] = 'error';
       else if (rc.rules[name] === undefined) rc.rules[name] = exampleLevel === 'warn' || exampleLevel === 'off' ? exampleLevel : level;
@@ -394,6 +427,7 @@ if (a.lint?.apply && (a.tools?.lint ?? 'oxlint') === 'oxlint') {
     if (!values['dry-run']) writeFileSync(rcPath, `${JSON.stringify(rc, null, 2)}\n`);
     const designRules = Object.entries(rc.rules).filter(([n]) => n.startsWith('design/'));
     lintReport.push(`${toPosix(relative(process.cwd(), rcPath)) || rcPath}: 플러그인 ${plugin}, design 규칙 ${designRules.length}개(error ${designRules.filter(([, v]) => v === 'error').length}, warn ${designRules.filter(([, v]) => v === 'warn').length})`);
+    if (noReact) lintReport.push(`React가 없어 React 전용 규칙 ${new Set(skipped).size}개를 넣지 않았다. 남은 design 규칙은 JS 문자열(문구, 날짜, 자리 표시 그림, 클래스 문자열)만 본다. CSS와 HTML의 모양은 린트가 아니라 slop-audit, design-shots가 잰다.`);
     set('commands.lint', a.tools?.lintCommand ?? `npx oxlint -c ${toPosix(relative(process.cwd(), rcPath)) || '.oxlintrc.json'}`);
     // oxlint가 의존성에 없으면 알린다(설치는 하지 않는다)
     const pkgPath = join(rcDir, 'package.json');
@@ -575,7 +609,7 @@ if (harnessRel && !harnessRel.startsWith('..') && !isAbsolute(harnessRel) && ans
 
 // 복사할 템플릿(templates/frontend). 복사는 사람이나 harness-setup 스킬이 한다
 const templates = [];
-if (f) {
+if (f && !noReact) {
   const fe = config.frontend ?? {};
   const rels = [`templates/frontend/${fe.framework ?? 'vite'}`, fe.serverState && fe.serverState !== 'none' && `templates/frontend/state/${fe.serverState}`, fe.clientState && fe.clientState !== 'none' && `templates/frontend/state/${fe.clientState}`, 'templates/frontend/test-utils'].filter(Boolean);
   for (const rel of rels) templates.push(`${rel}${existsSync(join(harnessRoot, rel)) ? '' : ' (하네스에 아직 없음)'}`);
