@@ -100,6 +100,18 @@ test('디자인 안티패턴 판정: 기준을 넘는 측정값만 실패로 내
   assert.deepEqual(colorTokenNames(':root {\n  --background: #ffffff;\n}\n@theme inline {\n  --color-background: var(--background);\n  --color-brand: var(--brand, #00f); /* 주색 */\n}'), ['--color-background', '--background', '--color-brand', '--brand']);
 });
 
+test('디자인 안티패턴 판정: 랜딩 경로는 taste-skill과 부딪히는 항목을 참고로 돌리고, 그라데이션 글자와 이모지는 실패로 둔다', async () => {
+  const { LANDING_RELAX } = await import('../lib/slop.mjs');
+  const zero = { count: 0, examples: [] };
+  const one = { count: 1, examples: ['x'] };
+  const m = { tokens: 3, gradient: one, clipText: one, backdrop: one, accentBorder: zero, shadowed: { count: 9, examples: [] }, cardDepth: { count: 2, examples: [] }, fontSizes: zero, fontWeights: zero, radii: { count: 6, examples: [] }, offTokenColors: zero, emoji: one, uppercaseLabel: zero, iconLabels: { count: 0, total: 0, ratio: 0, examples: [] }, hoverTransform: one, centered: zero, transitionAll: one, primaryButtons: { count: -1, examples: [] } };
+  const app = judgeSlop(m);
+  assert.deepEqual(app.fails.map((f) => f.key).sort(), ['backdrop', 'cardDepth', 'clipText', 'emoji', 'gradient', 'hoverTransform', 'radii', 'shadowed']);
+  const landing = judgeSlop(m, { relax: LANDING_RELAX });
+  assert.deepEqual(landing.fails.map((f) => f.key).sort(), ['clipText', 'emoji']);
+  assert.ok(landing.warns.some((w) => w.key === 'hoverTransform' && /랜딩 예외/.test(w.what)));
+});
+
 test('디자인 안티패턴 판정: 주 단추가 기준(1개)을 넘으면 X18, 선택자를 정하지 않았으면(-1) 보지 않는다', () => {
   const zero = { count: 0, examples: [] };
   const base = { tokens: 3, gradient: zero, clipText: zero, backdrop: zero, accentBorder: zero, shadowed: zero, cardDepth: zero, fontSizes: zero, fontWeights: zero, radii: zero, offTokenColors: zero, emoji: zero, uppercaseLabel: zero, iconLabels: { count: 0, total: 0, ratio: 0, examples: [] }, hoverTransform: zero, centered: zero, transitionAll: zero };
@@ -283,6 +295,37 @@ test('요청 밖 모양 변경: 바뀐 경로는 판정에서 빼고, 그 밖의
     assert.equal(by['/b'].failed, true);
     assert.ok(by['/b'].ratio > 0.05);
     assert.ok(readdirSync(join(dir, '.design-review/visual-diff-after')).some((f) => f.endsWith('.diff.png')), '다른 곳을 칠한 그림을 남긴다');
+  } finally {
+    server.close();
+  }
+});
+
+test('디자인 비교(design-compare): 변형마다 CSS를 덧씌워 찍고 한 페이지에 나란히 놓는다', { skip: !hasBrowser && 'Playwright chromium 없음' }, async () => {
+  const { server, base } = await serve({ '/clean': CLEAN });
+  try {
+    write('harness.config.json', JSON.stringify({
+      project: { language: 'ko', outDir: '.design-review' }, devServer: { baseUrl: base, readyPath: '/clean' }, persona: { method: 'none' },
+      widths: [{ name: 'wide', width: 1280, height: 800 }], shotWidths: ['wide'],
+    }));
+    write('variants.json', JSON.stringify([
+      { name: '지금 모양', css: '' },
+      { name: '둥근 모서리', note: '부드럽고 친근한 인상', css: '.card { border-radius: 24px; background: #fde68a; }' },
+    ]));
+    const r = await runAsync('design-compare.mjs', '--route', '/clean', '--variants', 'variants.json', '--name', 'corners');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const out = join(dir, '.design-review/compare-corners');
+    const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+    assert.deepEqual(manifest.shots.map((s) => s.variant), ['지금 모양', '둥근 모서리']);
+    const [a, b] = manifest.shots.map((s) => readFileSync(join(out, s.file)));
+    assert.ok(!a.equals(b), '덧씌운 CSS가 캡처에 반영되어야 한다');
+    const html = readFileSync(join(out, 'compare.html'), 'utf8');
+    assert.match(html, /둥근 모서리/);
+    assert.match(html, /부드럽고 친근한 인상/);
+    // 변형이 하나뿐이면 비교할 수 없다
+    write('one.json', JSON.stringify([{ name: 'a', css: '' }]));
+    const bad = await runAsync('design-compare.mjs', '--route', '/clean', '--variants', 'one.json');
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /두 개 이상/);
   } finally {
     server.close();
   }

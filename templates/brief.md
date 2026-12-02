@@ -52,7 +52,7 @@
 
 ## 화면이면
 
-- 짚을 구현 스킬: <!-- design-harness/skills-map.md "구현" 단계에서 고른 것 -->
+- 짚을 구현 스킬: <!-- design-harness/skills-map.md "구현" 단계에서 고른 것. 랜딩 경로면 design-taste-frontend(13절)와 rules/anti-patterns.md "랜딩 예외" -->
 - 찍을 화면과 폭: <!-- --route ... --width ... -->
 - 동작 점검: <!-- behavior-audit를 돌릴 화면, 역할 -->
 - 디자인 평가: 조정자가 design-reviewer를 띄운다 / 구현자가 요청한다

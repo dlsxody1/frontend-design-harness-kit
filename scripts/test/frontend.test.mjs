@@ -222,7 +222,7 @@ test('기존 Next 프로젝트: 하네스 폴더를 tsconfig, ESLint, oxlint, Ta
     put('src/app/docs/[...slug]/page.tsx', 'export default function P() { return null }');
     put('src/app/_parts/page.tsx', 'export default function P() { return null }');
     put('src/app/api/todos/route.ts', 'export function GET() {}');
-    put('answers.json', JSON.stringify({ tools: { lint: 'oxlint' }, lint: { apply: true }, persona: { method: 'none' }, frontend: { framework: 'next', seo: true, serverState: 'none', clientState: 'none' } }));
+    put('answers.json', JSON.stringify({ tools: { lint: 'oxlint' }, lint: { apply: true }, persona: { method: 'none' }, landing: { routes: ['^/about$'], files: ['src/app/(marketing)/**'] }, frontend: { framework: 'next', seo: true, serverState: 'none', clientState: 'none' } }));
     const apply = () => spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', '2026-12-02'], { cwd: h, encoding: 'utf8' });
     const r = apply();
     assert.equal(r.status, 0, r.stderr);
@@ -236,12 +236,64 @@ test('기존 Next 프로젝트: 하네스 폴더를 tsconfig, ESLint, oxlint, Ta
     assert.deepEqual(config.routes.list.map((x) => x.path).sort(), ['/', '/about', '/posts/:id'], '(무리)는 주소에서 빠지고, [...slug]와 _폴더와 api는 열지 않는다');
     assert.ok(config.routes.list.every((x) => !x.roles), '역할 전환이 없으면 역할을 적지 않는다');
     assert.deepEqual(config.project.screenGlobs, ['src/app/**/*.tsx', 'src/features/**/*.tsx']);
+    assert.deepEqual(config.landing.routes, ['^/about$'], '랜딩 경로(taste-skill)');
+    assert.deepEqual(config.landing.files, ['src/app/(marketing)/**']);
+    assert.equal(config.landing.skill, 'design-taste-frontend');
     assert.match(r.stdout, /하네스 격리/);
     // 다시 돌려도 두 번 끼우지 않는다
     assert.equal(apply().status, 0);
     assert.deepEqual(JSON.parse(read('tsconfig.json')).exclude, ['design-harness', 'node_modules']);
     assert.equal(read('eslint.config.mjs').split('design-harness/**').length, 2);
     assert.equal(read('src/app/globals.css').split('@source not').length, 2);
+  } finally {
+    rmSync(h, { recursive: true, force: true });
+  }
+});
+
+test('디자인 상담: 고른 값에 맞춰 린트와 slop 기준을 바꾸고, 결정 이력을 이유와 함께 문서에 쌓는다', () => {
+  const h = mkdtempSync(join(tmpdir(), 'design-consult-'));
+  try {
+    const harnessRoot = join(scripts, '..');
+    for (const rel of ['scripts/setup-apply.mjs', 'harness.config.example.json', 'lint/oxlintrc.example.json']) {
+      mkdirSync(dirname(join(h, 'design-harness', rel)), { recursive: true });
+      writeFileSync(join(h, 'design-harness', rel), readFileSync(join(harnessRoot, rel)));
+    }
+    writeFileSync(join(h, 'package.json'), JSON.stringify({ name: 'shop' }));
+    const answer = (o, date) => {
+      writeFileSync(join(h, 'answers.json'), JSON.stringify(o));
+      const r = spawnSync(process.execPath, ['design-harness/scripts/setup-apply.mjs', '--answers', 'answers.json', '--date', date], { cwd: h, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      return { out: r.stdout, config: JSON.parse(readFileSync(join(h, 'harness.config.json'), 'utf8')), doc: readFileSync(join(h, 'docs/design-decisions.md'), 'utf8') };
+    };
+    const first = answer({ tone: 'friendly', corners: 'round', depth: 'layered', background: 'gradient', motion: 'subtle', icons: 'iconOnlyOk', palette: { from: 'Color Hunt warm', url: 'https://colorhunt.co/palette/28301c323d259a7e3bd2cf9a', roles: { canvas: '#f8f8f0', ink: '#28301c', primary: '#9a7e3b' } }, designReasons: { corners: '동네 손님이 편하게 느꼈으면 함', palette: '가게 원목 인테리어와 맞춤' }, designBy: 'user' }, '2026-12-02');
+    const c = first.config;
+    assert.equal(c.lint['no-off-token-class'].maxRadius, '2xl');
+    assert.deepEqual(c.lint['no-off-token-class'].allowShadowFiles, ['**']);
+    assert.equal(c.lint['no-slop-pattern'].patterns.gradient, false);
+    assert.equal(c.lint['no-slop-pattern'].patterns.hoverTransform, false);
+    assert.equal(c.slop.maxRadii, 6);
+    assert.equal(c.slop.maxCardDepth, 2);
+    assert.equal(c.slop.maxIconLabelRatio, 0.8);
+    assert.deepEqual(c.slop.relax.sort(), ['gradient', 'hoverTransform']);
+    assert.match(c.design.corners, /둥근 모서리/);
+    assert.match(first.doc, /\| 모서리 \| 둥근 모서리[^|]*\| 동네 손님이 편하게 느꼈으면 함 \| 사용자가 고름 \|/);
+    assert.match(first.out, /디자인 결정:/);
+    assert.ok(first.doc.includes('| 색 | 주색 #9a7e3b, 바탕 #f8f8f0, 글자 #28301c (Color Hunt warm https://colorhunt.co/palette/28301c323d259a7e3bd2cf9a) | 가게 원목 인테리어와 맞춤 |'), first.doc);
+    assert.equal(c.design.palette.roles.primary, '#9a7e3b');
+    // 사람이 문서에 덧붙인 글은 다시 돌려도 남는다
+    writeFileSync(join(h, 'docs/design-decisions.md'), `${first.doc}\n## 메모\n\n사장님이 초록을 좋아함\n`);
+    // 결과를 보고 모서리와 움직임만 되돌린다: 검사 값이 되돌아가고, 이력은 새 줄로 쌓인다
+    const second = answer({ corners: 'small', depth: 'flat', motion: 'state', designReasons: { corners: '너무 말랑해 보여서' }, designBy: 'user' }, '2026-12-05');
+    assert.equal(second.config.lint['no-off-token-class'].maxRadius, 'lg');
+    assert.deepEqual(second.config.lint['no-off-token-class'].allowShadowFiles, []);
+    assert.equal(second.config.lint['no-slop-pattern'].patterns.hoverTransform, true);
+    assert.deepEqual(second.config.slop.relax, ['gradient'], '바탕은 그대로 두었으니 gradient는 남는다');
+    assert.equal(second.config.design.decisions.filter((d) => d.key === 'corners').length, 2);
+    assert.match(second.doc, /2026-12-02[\s\S]*너무 말랑해 보여서[^\n]*2026-12-05/);
+    assert.match(second.doc, /사장님이 초록을 좋아함/);
+    // 같은 답을 다시 주면 이력이 늘지 않는다
+    const third = answer({ corners: 'small', designReasons: { corners: '너무 말랑해 보여서' } }, '2026-12-06');
+    assert.equal(third.config.design.decisions.filter((d) => d.key === 'corners').length, 2);
   } finally {
     rmSync(h, { recursive: true, force: true });
   }

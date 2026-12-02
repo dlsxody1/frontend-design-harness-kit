@@ -41,12 +41,10 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 | 2 | 토큰 파일 위치 | 찾은 후보들 / 아직 없음 | `designSystem.tokensFile` |
 | 2 | (기존 디자인 시스템일 때) 디자인 시스템 부품 폴더 | 찾은 후보(`components.json`의 `aliases.ui`, `src/components/ui` 등) / 없음 | `designSystem.vendorGlobs`(하네스 모양 규칙을 이 폴더에 걸지 않는다) |
 | 2 | (기존 디자인 시스템일 때) 포커스와 선택 모양 | 기존 시스템을 따른다(기본) / 하네스 S1(1px 테두리 색)으로 바꾼다 | `designSystem.focusStyle`(existing, harness) |
-| 2 | 모서리와 그림자 | 작은 모서리, 그림자는 떠 있는 창에만 / 둥근 모서리, 옅은 그림자 / 각지고 그림자 없음 | `corners`(small, round, square) |
-| 2 | 밀도 | 보통(컨트롤 36px) / 촘촘(32px) / 넉넉(40px) | `density`(normal, compact, comfortable) |
+| 2 | 디자인 방향(인상, 밀도, 모서리와 깊이, 바탕, 움직임, 아이콘) | 이 표에서 묻지 않고 `design-consult` 스킬로 정한다(아래 설명) | `tone`, `density`, `corners`, `depth`, `background`, `motion`, `icons`, `designReasons` |
 | 3 | 표 | 고치는 표는 그리드, 보는 목록은 테이블 / 읽기 테이블만 / 편집 그리드만 | `table`(both, table, grid) |
 | 3 | 목록의 상세 | 오른쪽 서랍 / 가운데 창 / 별도 화면 | `detail`(drawer, modal, page) |
 | 3 | 목록 나누기 | 서버 목록은 쪽 번호 / 끝까지 내리면 더 불러옴 / 한 번에 모두 | `paging`(pages, infinite, all) |
-| 3 | 아이콘 | 뜻 있는 것만, 글자와 함께 / 좁은 도구 줄은 아이콘만 허용 / 쓰지 않음 | `icons`(meaningful, iconOnlyOk, none) |
 | 4 | 날짜 표기 | 2026-11-26 (목) / 2026-11-26 / 2026.11.26 / 11/26/2026 | `dateFormat`(iso-weekday, iso, dots, us) |
 | 4 | 시각 표기 | 24시간 14:05 / 오전 오후 | `timeFormat`(24h, ampm) |
 | 4 | 숫자 | 천 단위 쉼표 / 쉼표 없음 | `numbers`(comma, plain) |
@@ -68,13 +66,16 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 | 8 | 전역 UI 상태 라이브러리 | 없음(지역 상태와 URL로 충분) / Zustand / Redux Toolkit / Context(Jotai는 기타로 받는다) | `frontend.clientState`(none, zustand, jotai, redux-toolkit, context) |
 | 8 | 폼 | React Hook Form / 라이브러리 없음 | `frontend.form`(react-hook-form, none) |
 | 8 | React Compiler | 쓴다(수동 메모를 쓰지 않는다) / 쓰지 않는다(필요한 곳만 수동 메모, react-perf 린트) | `frontend.reactCompiler`(true, false) |
+| 8 | 랜딩페이지(마케팅, 회사와 제품 소개)를 이 프로젝트에서 만드나 | 만들지 않음 / 만든다(경로와 폴더를 적는다, 예: `/`, `/pricing`, `src/app/(marketing)/**`) | `landing.routes`(정규식), `landing.files`(glob) |
 | 8 | 번들 예산(gzip) | 첫 화면 180KB, 조각 120KB / 첫 화면 250KB, 조각 200KB / 직접 입력 | `frontend.bundleBudget`(initialKb, chunkKb) |
 
+- 2차의 디자인 방향은 선택지만 늘어놓고 묻지 않는다. 사용자가 무엇이 좋은 디자인인지 모를 수 있고, 취향이 분명할 수도 있다. `design-consult` 스킬(skills/design-consult/SKILL.md)로 넘겨, 1차 답(제품, 사용자, 지원 폭)을 맥락으로 삼아 원리와 상황을 설명하며 고르게 한다. 디자인 시스템이 정한 항목은 묻지 않는다. 상담의 답도 같은 답 파일에 적는다. 아이콘(`icons`)도 상담에서 정하므로 3차에서 다시 묻지 않는다.
 - 5차의 명령(개발 서버 주소, 목 모드 명령, 역할 키와 역할 목록)은 1절에서 찾은 값을 보여 주고 맞는지만 묻는다. 찾지 못했으면 기타 입력으로 받는다.
 - 제품 이름은 package.json의 이름이나 README 제목을 쓰고 묻지 않는다.
 - 7차는 1차에서 "데스크톱 1280 이상"을 골랐어도 묻는다. 막바지에 휴대폰 지원이 필요해져 화면마다 덧대는 일을 막으려는 질문이다(rules/mobile.md R1). 첫 질문 "휴대폰으로 무엇을 하나"에 "쓰지 않음"이면 나머지 7차 질문은 묻지 않는다. 쓰지 않음이 아니면 지원 폭은 휴대폰까지로 올라간다(setup-apply가 한다).
 - 8차는 1절에서 찾은 라이브러리가 있으면 그것을 "(찾음)"으로 첫 선택지에 둔다. 이미 쓰는 라이브러리를 바꾸자고 하지 않는다. 프레임워크 질문의 추천은 업무 웹앱이면 React(Vite)다(rules/architecture.md A7). 이미 Next.js 프로젝트면 묻지 않고 next로 적고, 검색 노출이 필요한지만 묻는다.
 - 8차에서 검색 노출이 필요하다고 답하면 메타데이터 문구를 만들 때 외부 플러그인 `claude-seo`(https://github.com/AgriciDaniel/claude-seo, skills-map.md 11절)를 쓸 수 있다고 알린다. 설치를 권하기 전에 두 가지를 함께 말한다: (1) 이 플러그인은 Read, Write, Edit, Grep, Glob 호출마다 Python 훅을 돌린다. Python이 있어야 하고, 파일 도구마다 지연이 붙고, 하네스 훅과 함께 돈다. (2) 설치 전에 skill-scout로 보안 점검을 하고, 설치는 사용자가 승인한 뒤에만 사람이 한다. 플러그인이 없어도 하네스의 rules/seo.md와 `scripts/seo-audit.mjs`는 돈다.
+- 8차에서 랜딩페이지를 만든다고 답하면 skills-map.md 13절의 taste-skill(https://github.com/Leonxlnx/taste-skill)을 알린다. 설치를 권하기 전에 함께 말한다: (1) 스킬을 부르면 Stop 훅이 마감 관문(`gate.mjs`)을 돌려 끝내기를 막을 수 있고, 시스템 Chrome이나 Edge와 Node 22 이상이 필요하다. (2) 랜딩 경로에서는 부딪히는 항목(바탕 그라데이션과 효과, hover 들림과 확대, 카드 안 도식, 모서리와 그림자)만 taste-skill을 따른다(rules/anti-patterns.md "랜딩 예외"). (3) 설치는 사용자가 승인한 뒤 사람이 한다. Next면 `app/` 아래 `(marketing)`, `(site)`, `(landing)` 같은 무리 폴더를 찾아 `landing.files`의 추천으로 보인다.
 - 5차에서 린트를 oxlint로 답하면(찾았거나 골랐으면) 린트 연결을 따로 묻지 않고 3절에서 한다(`lint.apply: true`). ESLint면 3절의 안내만 보인다.
 
 ## 3. 적는다

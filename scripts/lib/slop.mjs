@@ -240,12 +240,21 @@ export function measureSlop({ tokenNames = [], exclude = '', accentBorderPx = 3,
 }
 
 // 측정값을 기준과 견준다. 실패는 rules/anti-patterns.md 번호와 함께
+// 랜딩 경로(설정 landing.routes)에서 taste-skill 규칙을 따르는 항목(rules/anti-patterns.md "랜딩 예외").
+// 바탕 그라데이션(X1의 배경), 유리 효과(X2), 카드 깊이(X3), 모서리와 그림자(X4), hover 들림과 확대(X9).
+// 그라데이션 글자(clipText), 이모지, 대문자 머리말, 토큰 밖 색, 주 단추 수는 랜딩에서도 실패다
+export const LANDING_RELAX = ['gradient', 'backdrop', 'cardDepth', 'shadowed', 'radii', 'hoverTransform', 'transitionAll'];
+
 export function judgeSlop(metrics, options = {}) {
   const o = { ...SLOP_DEFAULTS, ...options };
+  const relax = new Set(o.relax ?? []);
   const fails = [];
   const warns = [];
   const over = (key, max, id, what) => {
-    if (metrics[key].count > max) fails.push({ key, id, what, value: metrics[key].count, max, examples: metrics[key].examples });
+    if (metrics[key].count <= max) return;
+    const item = { key, id, what, value: metrics[key].count, max, examples: metrics[key].examples };
+    if (relax.has(key)) warns.push({ ...item, what: `${what}(랜딩 예외: taste-skill 규칙을 따른다)` });
+    else fails.push(item);
   };
   over('gradient', 0, 'X1', '그라데이션 배경이나 글자');
   over('clipText', 0, 'X1', '글자 모양 배경(background-clip: text)');

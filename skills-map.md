@@ -152,6 +152,7 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 | designer-skills(design-systems, ui-design, interaction-design, visual-critique, prototyping-testing) | https://github.com/Owl-Listener/designer-skills | MIT | 첫날 디자인 시스템, 구현, 디자인 평가 | 예 |
 | impeccable | https://github.com/pbakaus/impeccable | Apache-2.0 | AI 티 평가(anti-patterns.md), 모바일 구조(`shape`, `adapt`) | 예 |
 | claude-seo | https://github.com/AgriciDaniel/claude-seo | MIT | 검색 노출(11절, `frontend.seo`일 때만) | 아니오 |
+| taste-skill | https://github.com/Leonxlnx/taste-skill | MIT | 랜딩페이지와 회사 사이트(13절, `landing`을 정했을 때만) | 아니오 |
 
 ```
 /plugin marketplace add owl-listener/designer-skills
@@ -167,6 +168,10 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 # 검색 노출이 필요할 때만(11절의 주의를 먼저 읽는다)
 /plugin marketplace add AgriciDaniel/claude-seo
 /plugin install claude-seo@agricidaniel-claude-seo
+
+# 랜딩페이지를 만들 때만(13절의 주의를 먼저 읽는다)
+/plugin marketplace add Leonxlnx/taste-skill
+/plugin install taste-skill@taste-skill
 ```
 
 - 설치 뒤 Claude Code에서 스킬 목록에 `design-systems:tokenize` 같은 이름이 보이는지 확인한다.
@@ -208,7 +213,25 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 - 저장소에는 링크만 둔다. 캡처는 판단에 필요할 때 저장소 밖 임시 폴더에서 보고 지운다(Landingfolio 이용 약관 4항은 복제와 재배포를 금지한다. What Was IT의 캡처 권리는 원래 서비스에 있다).
 - 고른 레퍼런스는 브리프의 "레퍼런스" 칸과 설정 `references.doc`에 "가져올 것, 가져오지 않을 것"과 함께 적는다. design-reviewer가 이 칸을 보고 평가한다.
 
-## 13. 전체 목록
+## 13. 랜딩페이지 (taste-skill, 선택)
+
+마케팅 랜딩, 회사와 제품 소개 사이트, 가게와 서비스 홈페이지를 만들 때 쓴다. 업무 화면(표, 조회, 승인, 설정)에는 쓰지 않는다.
+
+- 플러그인: [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill)(MIT). 스킬 이름은 `design-taste-frontend`다. 업종을 먼저 정하고, 한 화면에 한 구역, 실제 사진과 실제 제품 화면, 진입 움직임으로 페이지를 짠다. 셰이더 효과는 기술 업종에만 쓴다. 실제 Chrome으로 재는 검사기와 마감 관문(`gate.mjs`)도 있다.
+- 하네스는 2026-12-02에 커밋 `952435f63acece7d2fcb4b4d3c1786c1c43603e0`(판 2.5.1)을 읽고 점검했다. 새 판을 받을 때는 그 사이의 바뀐 곳을 다시 점검한다(P14).
+- 설치하기 전에 알 것:
+  - 스킬을 부르면 frontmatter의 **Stop 훅**이 `gate.mjs`를 돌리고, 검사가 실패하면 끝내기를 막는다(최대 600초). 하네스의 stop-checklist 훅과 함께 돈다.
+  - Node 22 이상과 시스템에 설치된 Chrome, Edge, Chromium 가운데 하나가 있어야 한다. Playwright의 브라우저와는 따로다.
+  - 스크립트가 사진(Unsplash, Wikimedia Commons), 지도(OpenStreetMap Overpass), 아이콘을 내려받는다. 사진 출처 한 줄은 꼬리말에 남는다.
+  - 참고 문서가 크다(references 22개, 약 440KB). 스킬 본문이 고르라는 파일만 읽는다.
+  - 설치는 사용자가 승인한 뒤 사람이 한다. 설치 명령은 10절에 있다.
+- 하네스와 함께 쓰는 법:
+  - 설정 `landing.routes`(정규식)와 `landing.files`(glob)에 랜딩 경로와 파일을 적는다. 이 둘이 비어 있으면 taste-skill을 부르지 않는다.
+  - 조정자는 랜딩 경로의 화면을 만들 때 구현자에게 `design-taste-frontend`를 쓰라고 브리프의 "짚을 구현 스킬"에 적는다. 레퍼런스(12절)는 그 전에 정한다.
+  - 하네스 규칙과 부딪히는 항목(바탕 그라데이션과 효과, hover 들림과 확대, 카드 안 도식, 모서리와 그림자)은 랜딩에서 taste-skill을 따른다. 나머지는 하네스를 따른다. 표는 rules/anti-patterns.md "랜딩 예외"에 있다.
+  - 한국어 문구는 W 규칙을 따른다(taste-skill의 문구 규칙은 영어 기준이다).
+
+## 14. 전체 목록
 
 | 플러그인 | 스킬 | 단계 | 쓰임 |
 | --- | --- | --- | --- |
@@ -268,5 +291,6 @@ PR 하나가 아니라 여러 화면에 걸친 흐름(신청에서 승인까지,
 | prototyping-testing | test-plan | 사용자 시험 계획 | 평가 준비 |
 | prototyping-testing | accessibility-test-plan | 사용자 시험 계획 | 평가 준비 |
 | impeccable | impeccable | 첫날 3-3(`shape`, `adapt`), 구현(다듬기, `adapt`), 디자인 평가 2(티만) | 구현과 평가(다른 사람이, 다른 칸) |
+| taste-skill | design-taste-frontend | 구현(랜딩 경로만, 13절) | 구현 |
 
 "구현과 평가(다른 사람이)"인 스킬은 구현자가 만들 때 짚고, 평가 칸은 평가자가 따로 부른다. 같은 사람이 두 역할을 하지 않는다.
