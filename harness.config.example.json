@@ -425,7 +425,8 @@
     "structureDoc": ""
   },
   "design": {
-    "$comment": "harness-setup이 채운다. 부품 형태와 화면 경향.",
+    "$comment": "harness-setup과 design-consult가 채운다. 부품 형태와 화면 경향, 디자인 결정(decisions는 이력, decisionsDoc은 이유와 함께 적는 문서).",
+    "decisionsDoc": "docs/design-decisions.md",
     "table": "",
     "detail": "",
     "paging": "",

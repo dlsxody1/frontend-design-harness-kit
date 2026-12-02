@@ -41,12 +41,10 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 | 2 | 토큰 파일 위치 | 찾은 후보들 / 아직 없음 | `designSystem.tokensFile` |
 | 2 | (기존 디자인 시스템일 때) 디자인 시스템 부품 폴더 | 찾은 후보(`components.json`의 `aliases.ui`, `src/components/ui` 등) / 없음 | `designSystem.vendorGlobs`(하네스 모양 규칙을 이 폴더에 걸지 않는다) |
 | 2 | (기존 디자인 시스템일 때) 포커스와 선택 모양 | 기존 시스템을 따른다(기본) / 하네스 S1(1px 테두리 색)으로 바꾼다 | `designSystem.focusStyle`(existing, harness) |
-| 2 | 모서리와 그림자 | 작은 모서리, 그림자는 떠 있는 창에만 / 둥근 모서리, 옅은 그림자 / 각지고 그림자 없음 | `corners`(small, round, square) |
-| 2 | 밀도 | 보통(컨트롤 36px) / 촘촘(32px) / 넉넉(40px) | `density`(normal, compact, comfortable) |
+| 2 | 디자인 방향(인상, 밀도, 모서리와 깊이, 바탕, 움직임, 아이콘) | 이 표에서 묻지 않고 `design-consult` 스킬로 정한다(아래 설명) | `tone`, `density`, `corners`, `depth`, `background`, `motion`, `icons`, `designReasons` |
 | 3 | 표 | 고치는 표는 그리드, 보는 목록은 테이블 / 읽기 테이블만 / 편집 그리드만 | `table`(both, table, grid) |
 | 3 | 목록의 상세 | 오른쪽 서랍 / 가운데 창 / 별도 화면 | `detail`(drawer, modal, page) |
 | 3 | 목록 나누기 | 서버 목록은 쪽 번호 / 끝까지 내리면 더 불러옴 / 한 번에 모두 | `paging`(pages, infinite, all) |
-| 3 | 아이콘 | 뜻 있는 것만, 글자와 함께 / 좁은 도구 줄은 아이콘만 허용 / 쓰지 않음 | `icons`(meaningful, iconOnlyOk, none) |
 | 4 | 날짜 표기 | 2026-11-26 (목) / 2026-11-26 / 2026.11.26 / 11/26/2026 | `dateFormat`(iso-weekday, iso, dots, us) |
 | 4 | 시각 표기 | 24시간 14:05 / 오전 오후 | `timeFormat`(24h, ampm) |
 | 4 | 숫자 | 천 단위 쉼표 / 쉼표 없음 | `numbers`(comma, plain) |
@@ -71,6 +69,7 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
 | 8 | 랜딩페이지(마케팅, 회사와 제품 소개)를 이 프로젝트에서 만드나 | 만들지 않음 / 만든다(경로와 폴더를 적는다, 예: `/`, `/pricing`, `src/app/(marketing)/**`) | `landing.routes`(정규식), `landing.files`(glob) |
 | 8 | 번들 예산(gzip) | 첫 화면 180KB, 조각 120KB / 첫 화면 250KB, 조각 200KB / 직접 입력 | `frontend.bundleBudget`(initialKb, chunkKb) |
 
+- 2차의 디자인 방향은 선택지만 늘어놓고 묻지 않는다. 사용자가 무엇이 좋은 디자인인지 모를 수 있고, 취향이 분명할 수도 있다. `design-consult` 스킬(skills/design-consult/SKILL.md)로 넘겨, 1차 답(제품, 사용자, 지원 폭)을 맥락으로 삼아 원리와 상황을 설명하며 고르게 한다. 디자인 시스템이 정한 항목은 묻지 않는다. 상담의 답도 같은 답 파일에 적는다. 아이콘(`icons`)도 상담에서 정하므로 3차에서 다시 묻지 않는다.
 - 5차의 명령(개발 서버 주소, 목 모드 명령, 역할 키와 역할 목록)은 1절에서 찾은 값을 보여 주고 맞는지만 묻는다. 찾지 못했으면 기타 입력으로 받는다.
 - 제품 이름은 package.json의 이름이나 README 제목을 쓰고 묻지 않는다.
 - 7차는 1차에서 "데스크톱 1280 이상"을 골랐어도 묻는다. 막바지에 휴대폰 지원이 필요해져 화면마다 덧대는 일을 막으려는 질문이다(rules/mobile.md R1). 첫 질문 "휴대폰으로 무엇을 하나"에 "쓰지 않음"이면 나머지 7차 질문은 묻지 않는다. 쓰지 않음이 아니면 지원 폭은 휴대폰까지로 올라간다(setup-apply가 한다).

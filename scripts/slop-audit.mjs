@@ -71,7 +71,7 @@ try {
           await settle(page, settleFor(config, state));
           await page.evaluate(() => document.fonts?.ready);
           item.metrics = await page.evaluate(measureSlop, { tokenNames, exclude, accentBorderPx: options.accentBorderPx, primaryButton: config.selectors?.primaryButton ?? '' });
-          Object.assign(item, judgeSlop(item.metrics, item.landing ? { ...options, relax: LANDING_RELAX } : options));
+          Object.assign(item, judgeSlop(item.metrics, item.landing ? { ...options, relax: [...(options.relax ?? []), ...LANDING_RELAX] } : options));
         } catch (e) {
           item.error = e.message.split('\n')[0];
         }

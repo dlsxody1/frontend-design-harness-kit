@@ -9,7 +9,28 @@
 3. 실제 화면: `scripts/slop-audit.mjs`가 계산된 스타일을 잰다. 클래스 문자열만 보는 린트가 놓치는 CSS 파일, 변수에 담은 클래스, 라이브러리 기본 스타일을 잡는다.
 4. 평가자: `design-reviewer`의 "티 없음" 칸. 정답 라벨을 단 캡처 묶음(`examples/calibration/`)으로 평가자가 맞히는지 잰다.
 
-팀이나 브랜드가 아래 항목 하나를 일부러 쓰기로 했으면 설정(`slop.*`, `lint.<규칙>`)에서 그 항목을 끄고, 이 문서 해당 번호에 `- 이 팀의 합의:` 줄을 남긴다. 조용히 예외를 두지 않는다.
+이 표는 **기본값**이다. 사용자가 아무것도 정하지 않았을 때 AI 티로 흘러가지 않게 막는다. 디자인은 사용자의 제품에 맞아야 하므로, 아래 "바꿀 수 있는 것"은 사용자와 상담해 바꿀 수 있다(skills/design-consult). 바꿀 때는 원리와 대가를 한 번 설명하고, 고른 것과 이유를 결정 문서(설정 `design.decisionsDoc`)에 남기고, 설정과 기계 검사를 함께 바꾼다. 조용히 예외를 두지 않는다.
+
+## 바꾸지 않는 것 (원리 고정)
+
+사용자를 속이지 않고 누구나 쓸 수 있게 하는 기준이다. 사용자가 원해도 바꾸지 않고, 원하는 느낌을 지키는 다른 방법을 제안한다.
+
+- X12 가짜 자료, X16 없는 화면으로 가는 링크, X17 가짜 완료, X18 한 화면에 주 단추 여럿
+- 글자와 바탕의 대비(S1, axe), 이름 없는 단추, 키보드로 닿지 않는 동작
+
+## 상담으로 바꿀 수 있는 것 (취향과 상황)
+
+| 번호 | 상담 항목(design-consult) | 바꾸면 달라지는 검사 |
+| --- | --- | --- |
+| X1의 바탕 그라데이션 | 바탕(`background`) | 린트 `no-slop-pattern`의 gradient, slop-audit relax. 그라데이션 글자(`bg-clip-text`)는 읽기를 해쳐 계속 막는다 |
+| X3, X4 | 모서리(`corners`), 깊이(`depth`) | 린트 `no-off-token-class`의 `maxRadius`, `allowShadowFiles`, slop의 `maxRadii`, `maxShadowed`, `maxCardDepth` |
+| X7의 아이콘 수 | 아이콘(`icons`) | slop의 `maxIconLabelRatio`. 이모지 아이콘은 그대로 막는다 |
+| X9 | 움직임(`motion`) | 린트 `no-slop-pattern`의 hoverTransform, slop-audit relax |
+| X10 | 색은 토큰에 넣는다 | 브랜드 색을 토큰 파일에 더하면 토큰 밖 색이 아니다 |
+| X11 | 밀도(`density`), 글자 체계 | 설정 `design.density`, 토큰의 글자 단계 |
+| X2, X5, X6, X8, X13, X14, X15 | 상담에서 사용자가 원하면 | 그 항목의 린트 `patterns`나 slop 기준을 끄고 결정 문서에 이유를 적는다 |
+
+랜딩 경로는 아래 "랜딩 예외"가 먼저 적용된다.
 
 ## 대체표
 

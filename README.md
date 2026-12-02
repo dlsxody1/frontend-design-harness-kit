@@ -63,6 +63,17 @@ npm i -D @playwright/test @axe-core/playwright oxlint && npx playwright install 
 
 플러그인별 `/plugin install` 명령과 단계별 스킬 쓰임은 [skills-map.md](skills-map.md) 10절에 있다.
 
+### 디자인은 사용자와 정한다
+
+폴더 구조와 프론트 코드 규칙은 하네스가 정한다. 디자인은 사용자의 제품에 맞아야 하므로 정답을 정해 두지 않는다. 에이전트는 `design-consult` 스킬로 먼저 제품 맥락(누가, 얼마나 자주, 어디서, 무엇을 하러, 어떤 인상)을 묻는다. 그다음 인상, 밀도, 모서리와 깊이, 바탕, 움직임, 아이콘을 하나씩 정한다.
+
+- 선택지마다 원리와 어떤 상황에 맞는지를 말한다. 예: "매일 오래 표를 보는 분들이라 한 화면에 더 많이 보이는 촘촘한 쪽이 맞습니다."
+- 취향이 분명한 사용자는 그 취향에서 출발하고, 잘 모르는 사용자에게는 맥락에 맞는 추천과 이유를 보인다.
+- 말로 고르기 어려우면 같은 화면을 두세 가지로 바꿔 찍어 나란히 보인다(`scripts/design-compare.mjs`).
+- 하네스가 기본으로 막는 모양(둥근 모서리와 그림자, hover 들림, 바탕 그라데이션)도 사용자가 원하면 대가를 한 번 설명하고 바꾼다. 고른 값에 맞춰 린트와 slop-audit 기준이 함께 바뀐다.
+- 대비, 가짜 자료, 없는 링크, 주 단추 여럿은 취향이 아니라서 바꾸지 않는다.
+- 고른 것과 이유는 `docs/design-decisions.md`에 이력으로 쌓인다. 구현자는 이 표를 따르고, 평가자는 사용자가 고른 것을 AI 티로 깎지 않는다.
+
 ### 레퍼런스부터 정한다
 
 새 종류 화면을 만들기 전에 에이전트가 레퍼런스(참고할 화면 링크, 캡처, Figma)가 있는지 묻는다. 있으면 받아서 "가져올 것, 가져오지 않을 것"을 정리한다. 없으면 찾는 것을 도울지 묻는다. 도우면 직접 후보 3~5개를 골라 링크로 보인다. 사용자가 고른 것은 브리프와 평가 기준에 넣는다(`skills/design-reference`).
@@ -114,7 +125,7 @@ lint/                  oxlint JS 플러그인(ESLint 규칙 꼴), 예시 설정,
 scripts/               Playwright 점검, 점검 계획, 번들 예산, 마지막 확인 페이지, 설치 답 적용
 hooks/                 Claude Code 훅(언어, 확인 주장, 점검표, 화면 점검)
 agents/                coordinator, implementer, ui-implementer, code-reviewer, design-reviewer, researcher, test-runner
-skills/                harness-setup(설치 질문), design-reference(레퍼런스 묻기와 찾기)
+skills/                harness-setup(설치 질문), design-consult(디자인 상담), design-reference(레퍼런스 묻기와 찾기)
 templates/             PR 본문, 작업 브리프, CLAUDE.md 조각, 마지막 확인 페이지 틀
 templates/frontend/    프론트 설정 틀(vite, next와 메타데이터, 상태 라이브러리별 시작 파일, 시험 도우미)
 examples/sample-app/   기준 구현(React 19, Compiler, TanStack Query, MSW, 층 배치, 시험 29개)
@@ -183,6 +194,7 @@ oxlint 내장 규칙도 예시 설정에서 켠다: `react-hooks/rules-of-hooks`
 | `scripts/plan-checks.mjs` | git diff(또는 `--files`)로 바뀐 범위의 수준(문구만, 화면, 공용 부품, 업무 규칙, 빌드 설정, 검색 노출, 전체)을 정하고 돌릴 점검, 맡길 작업자, 브리프에 넣을 규칙 번호를 낸다 | 콘솔, `--json` |
 | `scripts/final-report.mjs` | 바뀐 파일, 화면별 전후 캡처, 점검 요약, 조정자 메모를 모아 마지막 확인 페이지를 만든다 | `final-report.html`, `.json` |
 | `scripts/setup-apply.mjs` | 설치 질문의 답을 설정과 규칙의 팀 합의 자리에 적고, oxlint 설정에 하네스 플러그인과 규칙을 합친다 | `harness.config.json`, `rules/` |
+| `scripts/design-compare.mjs` | 디자인 상담에서 같은 화면을 변형(CSS 덧씌우기)마다 찍어 한 페이지에 나란히 놓는다 | `compare-<이름>/compare.html` |
 | `scripts/find-references.mjs` | Landingfolio 업종과 컴포넌트, What Was IT 분야와 RSS에서 레퍼런스 후보의 제목과 링크를 낸다. 캡처는 받지 않는다 | 콘솔, `--json` |
 | `scripts/check-syntax.mjs` | 하네스의 js를 `node --check`로 문법 검사 | 콘솔 |
 
@@ -217,7 +229,7 @@ oxlint 내장 규칙도 예시 설정에서 켠다: `react-hooks/rules-of-hooks`
 
 1. **하네스 복사(5분).** 이 저장소를 `<프로젝트>/design-harness/`로 복사하되(`git subtree`나 파일 복사) `node_modules`는 복사하지 않는다.
 2. **의존성(5분).** 프로젝트의 프론트 `package.json`에 개발 의존성을 더한다: `@playwright/test`, `@axe-core/playwright`, `oxlint`. 이미 있으면 그 판을 쓴다. 브라우저가 없으면 `npx playwright install chromium`. 앱 쪽 시험과 상태 의존성(Vitest, Testing Library, MSW, 서버 상태 라이브러리, React Compiler 플러그인)은 9단계 템플릿이 정한다.
-3. **에이전트, 훅, 스킬 복사(10분).** `design-harness/agents/*.md`를 `<프로젝트>/.claude/agents/`로, `design-harness/skills/harness-setup/`과 `design-harness/skills/design-reference/`를 `<프로젝트>/.claude/skills/` 아래로 복사한다. `design-harness/templates/CLAUDE.harness.md`를 프로젝트 `CLAUDE.md`(또는 AGENTS.md)에 붙인다. `design-harness/hooks/settings.example.json`의 `hooks`를 `<프로젝트>/.claude/settings.json`에 합친다. 훅 시험: `cd design-harness && npm install && npm test`.
+3. **에이전트, 훅, 스킬 복사(10분).** `design-harness/agents/*.md`를 `<프로젝트>/.claude/agents/`로, `design-harness/skills/harness-setup/`, `design-harness/skills/design-consult/`, `design-harness/skills/design-reference/`를 `<프로젝트>/.claude/skills/` 아래로 복사한다. `design-harness/templates/CLAUDE.harness.md`를 프로젝트 `CLAUDE.md`(또는 AGENTS.md)에 붙인다. `design-harness/hooks/settings.example.json`의 `hooks`를 `<프로젝트>/.claude/settings.json`에 합친다. 훅 시험: `cd design-harness && npm install && npm test`.
 4. **설정(15분).** Claude Code에서 `harness-setup` 스킬을 부른다("하네스 설정"). 스킬은 프로젝트에서 찾을 수 있는 것을 먼저 찾는다. 그다음 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의, 모바일 범위, 프론트 구조(프레임워크, 상태 라이브러리, React Compiler, 번들 예산, 검색 노출)를 몇 개씩 묻는다. 답은 `scripts/setup-apply.mjs`가 `<프로젝트>/harness.config.json`과 규칙의 팀 합의 자리에 적는다. `setup.completed`를 남기므로 다음부터 다시 묻지 않는다. 스킬을 쓰지 않으면 `design-harness/harness.config.example.json`을 복사해 아래 "설정 키"의 값을 손으로 고친다. 처음에는 `devServer`, `persona`, `routes.list` 세 개, `selectors.main`만 맞춰도 스크립트가 돈다.
 5. **린트(10분).** 설치 질문을 썼으면 스킬이 oxlint 설정 합치기와 첫 실행을 했으니 출력의 규칙별 위반 수와 `error`로 올린 규칙만 확인한다. 손으로 할 때는 프로젝트의 `.oxlintrc.json`에 `design-harness/lint/oxlintrc.example.json`의 `jsPlugins`, `settings`, `rules`를 합친다. 기존 위반이 많으면 규칙을 `"warn"`으로 시작하고, 고친 뒤 `"error"`로 올린다. 공용 장치 파일(겹침 부품, 덮는 창 훅, 모달)은 `lint.<규칙>.allow`에 넣는다.
 6. **디자인 스킬(5분).** 위 "빠른 시작"의 플러그인 표와 [skills-map.md](skills-map.md) 10절대로 설치한다.

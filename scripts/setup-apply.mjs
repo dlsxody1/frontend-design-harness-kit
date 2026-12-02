@@ -12,6 +12,10 @@
 //     mode가 existing이면 디자인 시스템 부품 폴더(vendorGlobs, 없으면 components.json에서 찾음)를 모양 규칙의 allow에 넣고, focusStyle이 harness가 아니면 S1 린트를 끈다
 //   table: 'grid' | 'table' | 'both'        detail: 'drawer' | 'modal' | 'page'      paging: 'pages' | 'infinite' | 'all'
 //   density: 'compact' | 'normal' | 'comfortable'   corners: 'small' | 'round' | 'square'   icons: 'meaningful' | 'iconOnlyOk' | 'none'
+//   tone: 'trust' | 'friendly' | 'premium' | 'lively'   depth: 'flat' | 'layered'   background: 'solid' | 'gradient'   motion: 'state' | 'subtle'
+//   designReasons: { corners: '사용자가 말한 이유' }   designBy: 'user' | 'recommended'
+//     디자인 상담(skills/design-consult)의 답. 고른 값에 맞춰 린트와 slop-audit 기준을 바꾸고(DESIGN_EFFECTS),
+//     결정 이력을 design.decisions에 쌓고 design.decisionsDoc(기본 docs/design-decisions.md)에 표로 쓴다
 //   dateFormat: 'iso-weekday' | 'iso' | 'dots' | 'us'   timeFormat: '24h' | 'ampm'   numbers: 'comma' | 'plain'   relativeDates: 'never' | 'allowed'
 //   tools: { lint: 'oxlint' | 'eslint' | 'none', test: 'vitest' | 'jest' | 'none', e2e: 'playwright' | 'none', lintCommand, typecheckCommand, testCommand }
 //   mock: { kind: 'msw' | 'mode' | 'none', baseUrl, startCommand }
@@ -30,7 +34,7 @@
 //   lint: { apply: true, configPath: '.oxlintrc.json', level: 'warn' | 'error', errorRules: ['no-dashed-border', ...] }
 //     oxlint 설정 파일을 만들거나 하네스 플러그인, settings, design/* 규칙을 합친다. 이미 있는 다른 규칙과 플러그인은 그대로 둔다.
 //     처음에는 level(기본 warn)로 넣고, 첫 실행에서 위반이 0인 규칙을 errorRules로 주어 다시 돌리면 error로 올린다.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -141,7 +145,61 @@ const DESIGN = {
   corners: { small: '작은 모서리, 그림자는 떠 있는 창과 덮는 창에만', round: '둥근 모서리, 카드에 옅은 그림자', square: '각진 모서리, 그림자 없음' },
   icons: { meaningful: '뜻을 더하는 아이콘만, 아이콘에는 글자를 함께', iconOnlyOk: '자리가 좁은 도구 줄은 아이콘만 단추 허용(이름표 필수)', none: '아이콘을 쓰지 않는다' },
 };
+// 디자인 상담(skills/design-consult)의 항목. 설명 글과 함께 기계 검사 값을 바꾼다
+Object.assign(DESIGN, {
+  tone: { trust: '믿음직함: 절제된 주색 하나, 작은 모서리, 움직임은 상태 변화만', friendly: '친근함: 조금 둥근 모서리, 따뜻한 주색, 사진과 짧은 문장', premium: '고급스러움: 넉넉한 여백, 적은 색, 큰 사진과 큰 글자 대비', lively: '활기: 채도 높은 주색, 움직임을 조금 더(읽기와 누르기는 해치지 않는다)' },
+  depth: { flat: '묶음은 구분선과 여백으로, 그림자는 떠 있는 창에만', layered: '카드에 옅은 그림자 한 단계, 카드 안 카드는 한 겹까지' },
+  background: { solid: '바탕은 토큰의 단색', gradient: '브랜드 바탕 그라데이션 허용(그라데이션 글자는 쓰지 않는다)' },
+  motion: { state: '움직임은 상태 변화만(색과 투명도, 0.1~0.2초)', subtle: '링크 카드 2px 들림, 사진 1.02~1.03배 확대, 들어올 때 한 번 나타나기까지' },
+});
 for (const key of Object.keys(DESIGN)) if (a[key]) set(`design.${key}`, DESIGN[key][a[key]]);
+// 고른 디자인에 맞춰 린트와 slop-audit 기준을 바꾼다(rules/anti-patterns.md "상담으로 바꿀 수 있음" 항목만)
+const DESIGN_EFFECTS = {
+  corners: {
+    square: { 'lint.no-off-token-class.maxRadius': 'sm', 'slop.maxRadii': 3 },
+    small: { 'lint.no-off-token-class.maxRadius': 'lg', 'slop.maxRadii': 4 },
+    round: { 'lint.no-off-token-class.maxRadius': '2xl', 'slop.maxRadii': 6 },
+  },
+  depth: {
+    flat: { 'slop.maxShadowed': 6, 'slop.maxCardDepth': 1 },
+    layered: { 'slop.maxShadowed': 24, 'slop.maxCardDepth': 2, 'lint.no-off-token-class.allowShadowFiles': ['**'] },
+  },
+  icons: { meaningful: { 'slop.maxIconLabelRatio': 0.5 }, iconOnlyOk: { 'slop.maxIconLabelRatio': 0.8 }, none: { 'slop.maxIconLabelRatio': 0 } },
+  motion: { state: { 'lint.no-slop-pattern.patterns.hoverTransform': true }, subtle: { 'lint.no-slop-pattern.patterns.hoverTransform': false } },
+  background: { solid: { 'lint.no-slop-pattern.patterns.gradient': true }, gradient: { 'lint.no-slop-pattern.patterns.gradient': false } },
+};
+const designEffects = {};
+for (const [key, byValue] of Object.entries(DESIGN_EFFECTS)) {
+  const effects = byValue[a[key]];
+  if (!effects) continue;
+  designEffects[key] = Object.keys(effects);
+  for (const [path, value] of Object.entries(effects)) set(path, value);
+}
+// 그림자를 다시 떠 있는 창에만 두면 앞서 연 allowShadowFiles(**)를 닫는다
+if (a.depth === 'flat' && JSON.stringify(config.lint?.['no-off-token-class']?.allowShadowFiles) === '["**"]') set('lint.no-off-token-class.allowShadowFiles', []);
+// slop-audit은 바탕 그라데이션과 hover 들림을 relax로 참고만 본다. 상담이 다루지 않는 relax 값은 그대로 둔다
+if (a.motion || a.background) {
+  const relax = new Set(config.slop?.relax ?? []);
+  const toggle = (key, on) => (on ? relax.add(key) : relax.delete(key));
+  if (a.motion) toggle('hoverTransform', a.motion === 'subtle');
+  if (a.background) toggle('gradient', a.background === 'gradient');
+  config.slop = { ...config.slop, relax: [...relax] };
+  written.push('slop.relax');
+}
+// 결정 이력: 값이나 이유가 바뀔 때만 새 줄을 더한다(이전 줄은 지우지 않는다)
+const DESIGN_KEYS = ['tone', 'density', 'corners', 'depth', 'background', 'motion', 'icons'];
+const decisions = [...(config.design?.decisions ?? [])];
+for (const key of DESIGN_KEYS) {
+  if (!a[key] || !DESIGN[key]?.[a[key]]) continue;
+  const reason = a.designReasons?.[key] ?? '';
+  const last = decisions.filter((d) => d.key === key).at(-1);
+  if (last && last.value === a[key] && last.reason === reason) continue;
+  decisions.push({ key, value: a[key], label: DESIGN[key][a[key]], reason, by: a.designBy ?? 'user', effects: designEffects[key] ?? [], date: today });
+}
+if (decisions.length) {
+  config.design = { ...config.design, decisions };
+  written.push('design.decisions');
+}
 if (support) set('design.mobile', { desktop: '데스크톱 전용(1280 이상)', tablet: '데스크톱과 태블릿(768 이상)', mobile: '휴대폰(375)까지' }[support]);
 const MOBILE = {
   scope: { none: '휴대폰에서 쓰지 않는다(데스크톱 전용)', view: '휴대폰에서는 조회만 한다', approve: '휴대폰에서는 조회와 결재(승인, 반려, 한 건 신청)만 한다', full: '휴대폰에서도 데스크톱과 같은 일을 한다' },
@@ -513,12 +571,40 @@ if (f) {
   for (const rel of rels) templates.push(`${rel}${existsSync(join(harnessRoot, rel)) ? '' : ' (하네스에 아직 없음)'}`);
 }
 
+// 디자인 결정 문서: 표시 사이만 결정 이력으로 다시 쓴다. 그 밖에 사람이 적은 글은 남긴다
+const decisionLines = [];
+if (config.design?.decisions?.length) {
+  const docPath = resolve(dirname(configPath), config.design.decisionsDoc ?? 'docs/design-decisions.md');
+  const NAMES = { tone: '인상', density: '밀도', corners: '모서리', depth: '깊이(그림자, 카드)', background: '바탕', motion: '움직임', icons: '아이콘' };
+  const START = '<!-- design-decisions:start (setup-apply가 쓴다. 이 사이는 고치지 않는다) -->';
+  const END = '<!-- design-decisions:end -->';
+  const cell = (s) => String(s || '-').replaceAll('|', '/');
+  const code = (e) => '`' + e + '`';
+  const rows = config.design.decisions.map((d) => `| ${NAMES[d.key] ?? d.key} | ${cell(d.label)} | ${cell(d.reason)} | ${d.by === 'recommended' ? '추천을 받아들임' : '사용자가 고름'} | ${d.effects?.length ? d.effects.map(code).join(', ') : '-'} | ${d.date} |`);
+  const block = [START, '', '| 항목 | 고른 것 | 이유 | 누가 | 바뀐 검사 | 날짜 |', '| --- | --- | --- | --- | --- | --- |', ...rows, '', '같은 항목이 여러 줄이면 아래 줄이 지금 값이다. 바꾸려면 design-consult 스킬로 그 항목만 다시 정한다.', '', END].join('\n');
+  const intro = '# 디자인 결정\n\n이 제품의 디자인 방향과 그렇게 고른 이유다. 구현자는 이 표를 따르고, 평가자는 이 표에 적힌 선택을 AI 티로 깎지 않는다(skills/design-consult).\n\n';
+  const old = existsSync(docPath) ? readFileSync(docPath, 'utf8') : intro;
+  const i = old.indexOf(START);
+  const j = old.indexOf(END);
+  const next = i >= 0 && j > i ? old.slice(0, i) + block + old.slice(j + END.length) : `${old.replace(/\s*$/, '\n\n')}${block}\n`;
+  if (!values['dry-run']) {
+    mkdirSync(dirname(docPath), { recursive: true });
+    writeFileSync(docPath, next);
+  }
+  for (const key of DESIGN_KEYS) {
+    const last = config.design.decisions.filter((d) => d.key === key).at(-1);
+    if (last) decisionLines.push(`${NAMES[key]}: ${last.label}${last.effects?.length ? ` (검사: ${last.effects.join(', ')})` : ''}`);
+  }
+  decisionLines.push(`기록: ${toPosix(relative(process.cwd(), docPath))}`);
+}
+
 config.setup = { completed: today, by: 'harness-setup', answered: Object.keys(a) };
 if (!values['dry-run']) writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
 console.log(`설정: ${relative(process.cwd(), configPath) || configPath}${values['dry-run'] ? ' (dry-run, 쓰지 않음)' : ''}`);
 console.log(`적은 키: ${[...new Set(written.map((w) => w.split('.')[0]))].join(', ') || '없음'}`);
 console.log(`규칙에 적은 팀 합의: ${rulesWritten.length ? `\n  ${rulesWritten.join('\n  ')}` : '없음'}`);
 if (lintReport.length) console.log(`린트:\n  ${lintReport.join('\n  ')}`);
+if (decisionLines.length) console.log(`디자인 결정:\n  ${decisionLines.join('\n  ')}`);
 if (discovered.length) console.log(`프로젝트에서 찾아 넣은 값:\n  ${discovered.join('\n  ')}`);
 if (isolation.length) console.log(`하네스 격리(프로젝트 도구가 ${harnessRel}/를 읽지 않게):\n  ${isolation.join('\n  ')}`);
 if (templates.length) console.log(`복사할 템플릿(design-harness/ 아래):\n  ${templates.join('\n  ')}`);
