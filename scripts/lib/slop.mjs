@@ -3,9 +3,20 @@
 
 export const SLOP_DEFAULTS = { maxFontSizes: 7, maxFontWeights: 3, maxRadii: 4, maxShadowed: 6, maxCardDepth: 1, accentBorderPx: 3, maxIconLabelRatio: 0.5, maxCenteredBlocks: 2, maxPrimaryButtons: 1, colors: 'tokens' };
 
-// 설정 tokens.file의 CSS에서 색 토큰 이름을 뽑는다(--color-*). Tailwind 4 @theme와 :root 모두
+// 설정 tokens.file의 CSS에서 색 토큰을 잴 식을 뽑는다(--color-*). Tailwind 4 @theme와 :root 모두.
+// Tailwind 4의 @theme inline(create-next-app 기본)은 실행 중에 --color-* 변수를 남기지 않는다. 그래서 토큰 이름과 함께
+// 값이 가리키는 변수(--color-background: var(--background)의 --background)와 값 그대로의 색(#111)도 낸다.
+// 결과에서 "--"로 시작하는 것은 변수 이름, 나머지는 색 값이다(measureSlop이 둘 다 잰다).
 export function colorTokenNames(cssText) {
-  return [...new Set([...cssText.matchAll(/(--color-[\w-]+)\s*:/g)].map((m) => m[1]))];
+  const out = new Set();
+  for (const m of cssText.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--color-[\w-]+)\s*:\s*([^;}]+)/g)) {
+    out.add(m[1]);
+    const value = m[2].trim();
+    const refs = [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((r) => r[1]);
+    for (const r of refs) out.add(r);
+    if (!refs.length && value !== 'initial') out.add(value);
+  }
+  return [...out];
 }
 
 export function measureSlop({ tokenNames = [], exclude = '', accentBorderPx = 3, primaryButton = '' }) {
@@ -50,8 +61,10 @@ export function measureSlop({ tokenNames = [], exclude = '', accentBorderPx = 3,
   // 있을 수 없는 대체 색을 주고, 대체 색이 나오면 풀리지 않은 것으로 본다
   const SENTINEL = 'rgb(1, 2, 3)';
   for (const name of tokenNames) {
+    const isVar = name.startsWith('--');
+    if (!isVar && !CSS.supports('color', name)) continue;
     probe.style.color = '';
-    probe.style.color = `var(${name}, ${SENTINEL})`;
+    probe.style.color = isVar ? `var(${name}, ${SENTINEL})` : name;
     const raw = getComputedStyle(probe).color;
     if (raw === SENTINEL) continue;
     const c = rgba(raw);

@@ -1,6 +1,6 @@
 ---
 name: harness-setup
-description: 프론트엔드 디자인 하네스를 새 프로젝트에 깐 뒤 처음 한 번, 사용자에게 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의, 모바일 범위, 프론트 구조(프레임워크, 상태 라이브러리, React Compiler, 번들 예산)를 차례로 물어 harness.config.json과 규칙의 팀 합의 자리를 채우고, oxlint 설정에 하네스 린트 규칙을 합친다. "하네스 설정", "하네스 설치 질문", "harness setup", 또는 설정에 setup.completed가 없을 때 쓴다. 이미 설정이 끝났으면 다시 묻지 않는다.
+description: 프론트엔드 디자인 하네스를 새 프로젝트에 깐 뒤 처음 한 번, 사용자에게 제품, 디자인 시스템, 부품 형태, 지원 폭, 표기, 도구, 팀 합의, 모바일 범위, 프론트 구조(프레임워크, 상태 라이브러리, React Compiler, 번들 예산)를 차례로 물어 harness.config.json과 규칙의 팀 합의 자리를 채우고, oxlint 설정에 하네스 린트 규칙을 합치고, 하네스 폴더를 프로젝트의 빌드와 린트에서 빼고, 기존 프로젝트면 첫 점검으로 기준선을 남긴다. "하네스 설정", "하네스 설치 질문", "harness setup", 또는 설정에 setup.completed가 없을 때 쓴다. 이미 설정이 끝났으면 다시 묻지 않는다.
 ---
 
 # 하네스 설치 질문
@@ -86,6 +86,8 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
    - 7차 답을 `mobile`에 적고, 휴대폰과 태블릿 폭에 `touch: true`를 붙이고, R1의 팀 합의 자리에 적는다.
    - 8차 답을 `frontend`에 적고(층과 API 클라이언트 목록은 예시 값을 둔다), rules/architecture.md의 A7(프레임워크)과 라이브러리별 규약에서 고른 항목, rules/performance.md의 F2(React Compiler)에 합의 줄을 적는다. React Compiler를 쓰지 않으면 oxlint 설정에 `react-perf` 규칙을 warn으로 합친다. 복사할 템플릿(`templates/frontend/<framework>`, `state/<라이브러리>`, `test-utils`) 목록을 출력한다.
    - `lint.apply`이면 프로젝트의 oxlint 설정(`lint.configPath`, 기본 `.oxlintrc.json`)을 만들거나 합친다: 하네스 플러그인 경로, `settings.harness.config`, `design/*` 규칙. 처음에는 모두 `warn`으로 넣는다. 다른 플러그인과 규칙, 팀이 이미 정한 `design/*` 값은 그대로 둔다. 설정에 주석이 있어 JSON으로 읽지 못하면 고치지 않고 손으로 합치라고 알린다.
+   - **프로젝트 구조를 찾는다.** 설정이 아직 예시 값(표본 앱의 `src/pages`, `/admin/users`)일 때만 바꾼다. Next면 `app/**/page.tsx`(또는 `src/app`)에서 `routes.list`를 만들고(`(무리)` 폴더는 주소에서 빼고, `[id]`는 `:id`, `[...slug]`와 `_폴더`, `api`는 뺀다), `project.screenGlobs`를 app 폴더로 바꾼다. 경로 변수가 있으면 `routes.params`에 예시 값을 넣으라고 알린다.
+   - **하네스를 프로젝트 도구에서 뺀다.** 하네스를 프로젝트 안(`design-harness/`)에 두면 프로젝트의 도구가 하네스 파일까지 읽는다. tsconfig의 `**/*.ts`가 템플릿을 타입 검사해 `next build`가 깨지고, ESLint가 하네스 코드를 검사하고, Tailwind 4가 하네스 문서의 클래스를 제품 CSS에 넣는다. 스크립트는 tsconfig의 `exclude`, ESLint 평면 설정의 `globalIgnores`(없으면 배열 맨 앞 `ignores`), oxlint의 `ignorePatterns`, Tailwind 4.1 이상 CSS의 `@source not`, `.prettierignore`에 하네스 폴더를 끼워 넣는다. 글자 단위로 끼우므로 주석과 모양은 그대로다. 끼울 자리를 못 찾은 파일과 vitest, jest 설정은 손으로 할 줄을 출력한다. 출력의 "하네스 격리" 줄을 사용자에게 그대로 보인다.
    - `setup.completed`를 남긴다. 다음에는 0절에서 멈춘다.
 3. **린트를 처음 돌린다.** oxlint 설정을 합쳤으면:
    - 출력에 "oxlint가 없다"가 있으면 `npm i -D oxlint`(프로젝트의 패키지 관리자에 맞춘다)를 돌려도 되는지 사용자에게 한 번 묻고, 좋다고 하면 돌린다.
@@ -94,7 +96,24 @@ AskUserQuestion 도구로 한 번에 최대 4개씩, 아래 순서로 묻는다.
    - 공용 장치 파일(겹침 부품, 덮는 창 훅, 좁은 폭 훅)이 걸리면 `harness.config.json`의 `lint.<규칙>.allow`에 넣자고 알린다.
 4. 스크립트 출력(적은 키, 규칙에 적은 줄, 린트 결과)을 사용자에게 요약해 보인다. 찾아서 넣은 값과 출처, 추천으로 고른 값을 구별해 적는다.
 
-## 4. 이어서 할 일을 알린다
+## 4. 기존 프로젝트면 첫 점검을 돌려 기준선을 남긴다
+
+화면 코드가 이미 있는 프로젝트(1절에서 page 파일이나 화면 폴더를 찾았으면)는 설정을 마친 뒤 점검을 한 번 모두 돌린다. 지금 있는 문제를 고치려는 것이 아니라, 앞으로의 변경이 새로 만든 문제와 원래 있던 문제를 가르려는 것이다.
+
+1. 프로젝트가 빌드되는지 본다(`npm run build` 같은 `commands.build`). 하네스를 넣은 뒤 빌드가 깨지면 3절 "하네스 격리" 출력에서 손으로 할 줄이 남았는지 먼저 본다.
+2. 개발 서버(검색 노출이 켜져 있으면 운영 빌드 서버)를 띄우고 차례로 돌린다. `--route`를 주지 않으면 설정 routes 전부를 잰다.
+   ```
+   node design-harness/scripts/design-shots.mjs --name baseline
+   node design-harness/scripts/behavior-audit.mjs --name baseline
+   node design-harness/scripts/responsive-audit.mjs --name baseline
+   node design-harness/scripts/slop-audit.mjs --name baseline
+   node design-harness/scripts/seo-audit.mjs --name baseline      # frontend.seo가 true일 때
+   node design-harness/scripts/bundle-budget.mjs                  # 빌드 뒤
+   ```
+3. 결과를 `.design-review/baseline.md`에 한 장으로 모은다: 린트 규칙별 위반 수(3절), 점검마다 실패 항목 수와 대표 예 두세 개(파일이나 요소, 규칙 번호), design-shots의 axe 위반(id와 수), 번들 크기와 예산.
+4. 사용자에게 많이 걸린 순으로 다섯 줄 안팎으로 보인다. 고치기는 사용자가 고르게 한다(묻지 않고 고치지 않는다). 팀이 일부러 쓰는 모양이면 설정 `slop`이나 린트 규칙 값을 바꾸고 그 번호에 팀 합의 줄을 남기자고 알린다.
+
+## 5. 이어서 할 일을 알린다
 
 - 3절 출력의 "복사할 템플릿"을 프로젝트로 복사할지 묻는다. 좋다고 하면 이미 있는 파일은 덮지 않고 없는 파일만 복사하고, 덮지 않은 파일은 차이를 보이고 합칠지 묻는다. 템플릿이 요구하는 개발 의존성(vitest, @testing-library/react, msw 등)은 목록만 보이고, 설치는 사용자가 좋다고 할 때 돌린다.
 
